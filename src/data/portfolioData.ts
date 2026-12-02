@@ -320,7 +320,7 @@ export const PROFILE = {
   email: 'aswanthr82@gmail.com',
   website: 'https://a-r.is-a.dev/',
   portraitSrc: '/assets/portrait.webp',
-  portraitOverlaySrc: '/assets/portrait-overlay.png',
+  portraitOverlaySrc: '/assets/portrait-overlay.webp',
   portraitAlt: 'Black and white portrait of Aswanth R (NodeX-AR)',
   lead: "Python dev & ethical hacker. I deconstruct systems and edit any language. If it's code, I can fix it.",
   credentialsLine:
