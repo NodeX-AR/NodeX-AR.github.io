@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   motion,
   type MotionValue,
+  useMotionTemplate,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -109,11 +110,15 @@ function ElevatorTimelineCard({
         </div>
 
         {/* Branching Milestone Card */}
-        <article
+        <motion.article
+          whileHover={
+            isActive && !prefersReducedMotion ? { y: -2 } : undefined
+          }
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           className={`pointer-events-auto group relative overflow-hidden rounded-2xl border bg-[#090B10] p-5 transition-colors duration-200 sm:p-6 ${
             isActive
-              ? 'border-white/35 shadow-[0_22px_60px_-20px_rgba(66,133,244,0.45)]'
-              : 'border-white/12'
+              ? 'border-white/30 shadow-[0_24px_64px_-24px_rgba(66,133,244,0.34)]'
+              : 'border-white/10'
           } ${isLeft ? 'md:order-1' : 'md:order-2'}`}
         >
           <span
@@ -145,7 +150,7 @@ function ElevatorTimelineCard({
           <p className="mt-2 text-xs leading-relaxed text-zinc-400 sm:text-sm">
             {entry.detail}
           </p>
-        </article>
+        </motion.article>
       </div>
     </motion.div>
   );
@@ -174,21 +179,28 @@ export default function AchievementsTimelineSection({
     mass: 0.45,
   });
 
-  // Incoming top conduit from Projects bridge -> locks into 12 o'clock on the ring
-  const incomingBeamScaleY = useTransform(portalSmooth, [0.0, 0.16], [0, 1]);
-  const incomingBeamRetract = useTransform(portalSmooth, [0.16, 0.32], [1, 0]);
-  const incomingBeamOpacity = useTransform(
+  // The ring grows while it scrolls into place; every line endpoint below is derived from this.
+  const ringScale = useTransform(portalSmooth, [0.0, 0.22, 0.9], [0.58, 1, 1]);
+
+  // Incoming conduit: hangs from the Projects bridge (top of this section) and always ends exactly
+  // on the ring's 12 o'clock edge (ring radius 163.8px at scale 1). It stays fully attached to the
+  // line above while the page scrolls, then is absorbed into the ring once the stage is pinned
+  // (the stage pins at portal progress ~0.357).
+  const incomingBeamHeight = useMotionTemplate`calc(50% - min(31.94vw, 163.8px) * ${ringScale} + 1px)`;
+  const incomingBeamRetract = useTransform(portalSmooth, [0.38, 0.47], [1, 0]);
+  const incomingBeamOpacity = useTransform(portalSmooth, [0.0, 0.46, 0.475], [1, 1, 0]);
+  const incomingTipTop = useTransform(portalSmooth, [0.0, 0.36], ['0%', '100%']);
+  const incomingTipOpacity = useTransform(
     portalSmooth,
-    [0.0, 0.05, 0.26, 0.34],
-    [0.45, 1, 1, 0]
+    [0.0, 0.04, 0.32, 0.37],
+    [0, 1, 1, 0]
   );
   const topSparkOpacity = useTransform(
     portalSmooth,
-    [0.12, 0.18, 0.3, 0.38],
+    [0.34, 0.4, 0.46, 0.52],
     [0, 1, 1, 0]
   );
 
-  const ringScale = useTransform(portalSmooth, [0.0, 0.22, 0.9], [0.58, 1, 1]);
   const outerRingRotate = useTransform(portalSmooth, [0, 0.56], [-42, 32]);
   const ringOpacity = useTransform(
     portalSmooth,
@@ -225,6 +237,14 @@ export default function AchievementsTimelineSection({
     [0.52, 0.94],
     ['0%', '100%']
   );
+  // The outgoing string is independent of the ring's fade-out so it stays attached to the
+  // timeline spine below (it is never faded away before the next section takes over).
+  const stringOpacity = useTransform(portalSmooth, [0.5, 0.54], [0, 1]);
+  const stringBeadOpacity = useTransform(
+    portalSmooth,
+    [0.52, 0.56, 0.9, 0.95],
+    [0, 1, 1, 0]
+  );
 
   // =========================================================================
   // 2. CONTINUOUS CENTER-STAGE ELEVATOR TIMELINE (POP UP FROM DOWN -> CENTER -> UP)
@@ -260,49 +280,6 @@ export default function AchievementsTimelineSection({
     setActiveIdx((prev) => (prev !== clamped ? clamped : prev));
   });
 
-  // Gentle auto-center when scrolling pauses slightly between two milestones
-  useEffect(() => {
-    if (prefersReducedMotion || !scrollToY) return;
-
-    let idleTimer: number | undefined;
-    const handleScroll = () => {
-      if (idleTimer !== undefined) window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => {
-        if (Date.now() < snapLockUntilRef.current) return;
-        const el = trackRef.current;
-        if (!el) return;
-
-        const rect = el.getBoundingClientRect();
-        const travel = rect.height - window.innerHeight;
-        if (travel <= 0) return;
-
-        // Track scroll progress [0..1] across start start -> end end
-        const rawP = -rect.top / travel;
-        if (rawP <= 0.015 || rawP >= 0.925) return;
-
-        const floatIdx = (rawP / 0.94) * (ACHIEVEMENTS.length - 1);
-        const nearestIdx = Math.min(
-          ACHIEVEMENTS.length - 1,
-          Math.max(0, Math.round(floatIdx))
-        );
-        if (Math.abs(floatIdx - nearestIdx) < 0.08) return;
-
-        const targetRawP = (nearestIdx / (ACHIEVEMENTS.length - 1)) * 0.94;
-        const trackTopDoc = window.scrollY + rect.top;
-        const targetY = trackTopDoc + targetRawP * travel;
-
-        snapLockUntilRef.current = Date.now() + 720;
-        scrollToY(targetY, 0.55);
-      }, 210);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      if (idleTimer !== undefined) window.clearTimeout(idleTimer);
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, [prefersReducedMotion, scrollToY]);
-
   const minVisible = Math.max(0, activeIdx - 2);
   const maxVisible = Math.min(ACHIEVEMENTS.length - 1, activeIdx + 2);
   const visibleSlice = ACHIEVEMENTS.slice(minVisible, maxVisible + 1);
@@ -321,15 +298,19 @@ export default function AchievementsTimelineSection({
             {/* Incoming Vertical Conduit catching Projects bridge at 12 o'clock */}
             <motion.div
               style={{
-                scaleY: incomingBeamScaleY,
+                height: incomingBeamHeight,
                 opacity: incomingBeamOpacity,
               }}
-              className="pointer-events-none absolute top-0 left-1/2 h-[calc(50%-min(31.94vw,163.8px)+2px)] w-[2px] -translate-x-1/2 origin-top will-change-transform"
+              className="pointer-events-none absolute top-0 left-1/2 z-10 w-[2px] -translate-x-1/2"
               aria-hidden="true"
             >
               <motion.div
                 style={{ scaleY: incomingBeamRetract }}
                 className="h-full w-full origin-bottom bg-[linear-gradient(180deg,#34A853,#FBBC05,#EA4335,#4285F4)] will-change-transform"
+              />
+              <motion.div
+                style={{ top: incomingTipTop, opacity: incomingTipOpacity }}
+                className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(66,133,244,0.8)]"
               />
             </motion.div>
 
@@ -433,17 +414,23 @@ export default function AchievementsTimelineSection({
                 className="absolute bottom-[9%] left-1/2 h-3 w-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-white shadow-[0_0_20px_5px_rgba(66,133,244,0.85)]"
               />
 
-              {/* Clean Straight Extruding String Dropping from 6 O'Clock */}
-              <div className="pointer-events-none absolute top-[91%] left-1/2 h-[64vh] w-[2px] -translate-x-1/2">
-                <motion.div
-                  style={{ scaleY: stringDropScaleY }}
-                  className="h-full w-full origin-top bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)]"
-                />
-                <motion.div
-                  style={{ top: stringBeadProgress, opacity: cutSparkOpacity }}
-                  className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(66,133,244,0.75)]"
-                />
-              </div>
+            </motion.div>
+
+            {/* Clean straight string dropping from the ring's 6 o'clock edge all the way to the bottom
+                of this stage, where the timeline spine below picks it up with no gap. */}
+            <motion.div
+              style={{ opacity: stringOpacity }}
+              className="pointer-events-none absolute top-[calc(50%+min(31.94vw,163.8px))] bottom-0 left-1/2 z-10 w-[2px] -translate-x-1/2"
+              aria-hidden="true"
+            >
+              <motion.div
+                style={{ scaleY: stringDropScaleY }}
+                className="h-full w-full origin-top bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)] will-change-transform"
+              />
+              <motion.div
+                style={{ top: stringBeadProgress, opacity: stringBeadOpacity }}
+                className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(66,133,244,0.75)]"
+              />
             </motion.div>
 
             {/* Centered Editorial Title Inside the Ring */}
@@ -500,10 +487,15 @@ export default function AchievementsTimelineSection({
               {/* Center-Locked Active Milestone Node Dot */}
               <motion.div
                 style={{ opacity: centerNodeOpacity }}
-                className="pointer-events-none absolute top-1/2 left-5 z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-[#06070B] shadow-[0_0_24px_rgba(66,133,244,0.85)] md:left-1/2"
+                className="pointer-events-none absolute top-1/2 left-5 z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-[#06070B] shadow-[0_0_24px_rgba(66,133,244,0.72)] md:left-1/2"
                 aria-hidden="true"
               >
-                <span className="google-gradient-bar h-2.5 w-2.5 rounded-full" />
+                <motion.span
+                  animate={{ scale: [1, 1.85, 1], opacity: [0.55, 0, 0.55] }}
+                  transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                  className="pointer-events-none absolute inset-0 rounded-full border border-[#4285F4]/60"
+                />
+                <span className="google-gradient-bar relative h-2.5 w-2.5 rounded-full" />
               </motion.div>
 
               {/* ±2 Window of Smoothly Rising/Exiting Cards */}

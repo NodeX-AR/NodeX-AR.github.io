@@ -116,3 +116,45 @@
     mask-composite: add;
   }
 }
+
+/* ---- Contact stage "signal chart" backdrop (components/ContactBackdrop.tsx) ---- */
+@keyframes cbd-pulse {
+  0% { transform: scale(0.34); opacity: 0; }
+  14% { opacity: 0.32; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+@keyframes cbd-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes cbd-spin-rev {
+  to { transform: rotate(-360deg); }
+}
+@keyframes cbd-drift-a {
+  0% { transform: translate3d(-3%, -2%, 0) scale(1); }
+  100% { transform: translate3d(6%, 5%, 0) scale(1.14); }
+}
+@keyframes cbd-drift-b {
+  0% { transform: translate3d(3%, 2%, 0) scale(1.08); }
+  100% { transform: translate3d(-6%, -5%, 0) scale(0.96); }
+}
+@keyframes cbd-drift-c {
+  0% { transform: translate3d(0, -4%, 0) scale(1); }
+  100% { transform: translate3d(-5%, 6%, 0) scale(1.2); }
+}
+@keyframes cbd-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.cbd-pulse { animation: cbd-pulse 10.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; will-change: transform, opacity; }
+.cbd-sweep { animation: cbd-spin 16s linear infinite; will-change: transform; }
+.cbd-sat { animation: cbd-spin 40s linear infinite; }
+.cbd-sat-rev { animation-name: cbd-spin-rev; }
+.cbd-drift-a { animation: cbd-drift-a 38s ease-in-out infinite alternate; will-change: transform; }
+.cbd-drift-b { animation: cbd-drift-b 46s ease-in-out infinite alternate; will-change: transform; }
+.cbd-drift-c { animation: cbd-drift-c 52s ease-in-out infinite alternate; will-change: transform; }
+.cbd-blink { animation: cbd-blink 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .cbd-pulse, .cbd-sweep, .cbd-sat, .cbd-drift-a, .cbd-drift-b, .cbd-drift-c, .cbd-blink {
+    animation: none;
+  }
+}

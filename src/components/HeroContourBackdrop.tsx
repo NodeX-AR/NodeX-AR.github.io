@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
 
 interface HeroContourBackdropProps {
+  /** When true the render loop idles (used while the intro plays). */
+  paused?: boolean;
   cardRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -114,7 +116,9 @@ const CONTOUR_FS = `
   }
 `;
 
-export default function HeroContourBackdrop({ cardRef }: HeroContourBackdropProps) {
+export default function HeroContourBackdrop({ cardRef, paused = false }: HeroContourBackdropProps) {
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
@@ -220,7 +224,7 @@ export default function HeroContourBackdrop({ cardRef }: HeroContourBackdropProp
 
     let rafId = 0;
     const render = (now: number) => {
-      if (inView) {
+      if (!pausedRef.current && inView) {
         easedX += (targetX - easedX) * 0.04;
         easedY += (targetY - easedY) * 0.04;
         targetPace *= 0.94;

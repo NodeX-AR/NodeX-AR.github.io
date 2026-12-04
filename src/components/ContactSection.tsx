@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PROFILE, VERIFIED_LINKS } from '../data/portfolioData';
 import { Magnetic } from './MagneticCursor';
+import ContactBackdrop from './ContactBackdrop';
 
 const TOPICS = ['Open Source', 'Security Research', 'Collaboration'] as const;
 type TopicOption = (typeof TOPICS)[number];
@@ -506,18 +507,20 @@ export default function ContactSection() {
     }
   });
 
-  // Phase A: Ring 1 (OPEN CHANNEL) — Coils in, holds, clips off & slides UP as one group
-  const leadStringScaleY = useTransform(stageSmooth, [0.0, 0.075], [0, 1]);
-  const leadStringRetractY = useTransform(stageSmooth, [0.075, 0.155], [1, 0]);
-  const leadStringOpacity = useTransform(
-    stageSmooth,
-    [0.0, 0.03, 0.145, 0.175],
-    [0.5, 1, 1, 0]
-  );
-  const incomingTipY = useTransform(stageSmooth, [0.0, 0.075], ['0%', '100%']);
+  // ---- Ring geometry (CSS lengths) shared by every connector line so each line starts/ends
+  // exactly on a ring's edge. Ring 1 / Ring 2 radii are viewport-clamped; Ring 3 is the orbital arena.
+  const RING1_R = 'min(31.94vw, 163.8px)'; // r=172 of a min(78vw,400px) 420-viewBox, at scale 1
+  const RING2_R = 'min(44.8vw, 228.87px)'; // r=224 of a min(92vw,470px) 460-viewBox
+  const ring3RadiusPx = ((isDesktop ? 454 : 268) * 220) / 460; // r=220 of the 460-viewBox arena
+
+  // Phase A: Ring 1 (OPEN CHANNEL) — the incoming line stays attached to the Timeline spine above
+  // while the page scrolls (stage pins at progress ~0.111), then is absorbed into the ring as it coils.
+  const leadStringRetractY = useTransform(stageSmooth, [0.115, 0.175], [1, 0]);
+  const leadStringOpacity = useTransform(stageSmooth, [0.0, 0.175, 0.19], [1, 1, 0]);
+  const incomingTipY = useTransform(stageSmooth, [0.0, 0.108], ['0%', '100%']);
   const incomingTipOpacity = useTransform(
     stageSmooth,
-    [0.0, 0.025, 0.07, 0.1],
+    [0.0, 0.02, 0.09, 0.118],
     [0, 1, 1, 0]
   );
 
@@ -531,16 +534,12 @@ export default function ContactSection() {
     [0.015, 0.07, 0.21, 0.28],
     [0.35, 1, 1, 0]
   );
-  const coilOffset = useTransform(
-    stageSmooth,
-    [0.075, 0.16, 0.195, 0.255],
-    [100, 0, 0, -100]
-  );
-  const coilRingOpacity = useTransform(
-    stageSmooth,
-    [0.065, 0.1, 0.23, 0.27],
-    [0, 1, 1, 0]
-  );
+  // Ring 1 draws in from 12 o'clock (where the incoming line lands) ...
+  const coilOffset = useTransform(stageSmooth, [0.115, 0.188], [100, 0]);
+  const coilRingOpacity = useTransform(stageSmooth, [0.11, 0.125, 0.19, 0.195], [0, 1, 1, 0]);
+  // ... and later unwinds back into 6 o'clock, where the bridge line departs.
+  const ring1UncoilOffset = useTransform(stageSmooth, [0.195, 0.255], [0, 100]);
+  const ring1UncoilOpacity = useTransform(stageSmooth, [0.19, 0.195, 0.25, 0.265], [0, 1, 1, 0]);
   const segRingOpacity = useTransform(
     stageSmooth,
     [0.145, 0.18, 0.21, 0.25],
@@ -554,26 +553,16 @@ export default function ContactSection() {
   );
   const junctionSparkOpacity = useTransform(
     stageSmooth,
-    [0.065, 0.095, 0.19, 0.23],
+    [0.105, 0.125, 0.19, 0.23],
     [0, 1, 1, 0]
   );
 
-  // Connecting Bridge Line 1: Moves smoothly from Ring 1's 6 o'clock down to Ring 2's 12 o'clock
-  const bridge1Y = useTransform(
-    stageSmooth,
-    [0.2, 0.29],
-    ['18vh', '-18vh']
-  );
-  const bridge1ScaleY = useTransform(
-    stageSmooth,
-    [0.195, 0.245, 0.29, 0.335],
-    [0, 1, 1, 0]
-  );
-  const bridge1Opacity = useTransform(
-    stageSmooth,
-    [0.195, 0.215, 0.315, 0.34],
-    [0, 1, 1, 0]
-  );
+  // Lead line height tracks the ring's live 12 o'clock edge (the ring scales 0.92 -> 1).
+  const leadStringHeight = useMotionTemplate`calc(50% - ${RING1_R} * ${ringScale} + 1px)`;
+
+  // Connecting Bridge Line 1: always spans exactly Ring 1's 6 o'clock edge -> Ring 2's 12 o'clock edge
+  // (top/height are derived from both rings' live positions, so it can never detach from either).
+  // It is drawn out of Ring 1 as the ring unwinds, then absorbed into Ring 2 as that ring coils in.
 
   // Phase B: Ring 2 + Card 1 ($ curl whoami) — Slides UP together (+78vh -> 0vh -> -78vh)
   const ring2GroupY = useTransform(
@@ -586,11 +575,11 @@ export default function ContactSection() {
     [0.21, 0.28, 0.46, 0.53],
     [0, 1, 1, 0]
   );
-  const card1RingCoilOffset = useTransform(
-    stageSmooth,
-    [0.275, 0.35, 0.45, 0.51],
-    [100, 0, 0, -100]
-  );
+  // Ring 2 coils in from 12 o'clock, then unwinds into 6 o'clock (where Bridge 2 departs).
+  const card1RingCoilOffset = useTransform(stageSmooth, [0.275, 0.35], [100, 0]);
+  const card1CoilOpacity = useTransform(stageSmooth, [0.445, 0.45], [1, 0]);
+  const card1UncoilOffset = useTransform(stageSmooth, [0.45, 0.51], [0, 100]);
+  const card1UncoilOpacity = useTransform(stageSmooth, [0.445, 0.45, 0.505, 0.52], [0, 1, 1, 0]);
 
   // Sideways moving ribbons subtly anchor backdrop depth across Card 1 & Orbital Wheel
   const ribbonsOpacity = useTransform(
@@ -599,22 +588,7 @@ export default function ContactSection() {
     [0, 0.85, 0.65, 0.4, 0]
   );
 
-  // Connecting Bridge Line 2: Moves smoothly from Ring 2's 6 o'clock down to Ring 3's 12 o'clock
-  const bridge2Y = useTransform(
-    stageSmooth,
-    [0.46, 0.55],
-    ['18vh', '-18vh']
-  );
-  const bridge2ScaleY = useTransform(
-    stageSmooth,
-    [0.455, 0.505, 0.55, 0.595],
-    [0, 1, 1, 0]
-  );
-  const bridge2Opacity = useTransform(
-    stageSmooth,
-    [0.455, 0.475, 0.575, 0.6],
-    [0, 1, 1, 0]
-  );
+  // Connecting Bridge Line 2: spans Ring 2's 6 o'clock edge -> Ring 3's 12 o'clock edge (see Bridge 1).
 
   // Phase C: Ring 3 + Orbital Profiles — Slides UP together (+78vh -> 0vh), holds, dismantles & slides UP
   const ring3GroupY = useTransform(
@@ -627,23 +601,45 @@ export default function ContactSection() {
     [0.47, 0.54, 0.89, 0.96],
     [0, 1, 1, 0]
   );
-  const orbitRingCoilOffset = useTransform(
-    stageSmooth,
-    [0.53, 0.61, 0.88, 0.94],
-    [100, 0, 0, -100]
-  );
+  // Ring 3 coils in from 12 o'clock (Bridge 2 lands there), then unwinds into 6 o'clock where the exit line leaves.
+  const orbitRingCoilOffset = useTransform(stageSmooth, [0.535, 0.61], [100, 0]);
+  const orbitCoilOpacity = useTransform(stageSmooth, [0.875, 0.88], [0.72, 0]);
+  const orbitUncoilOffset = useTransform(stageSmooth, [0.88, 0.94], [0, 100]);
+  const orbitUncoilOpacity = useTransform(stageSmooth, [0.875, 0.88, 0.935, 0.955], [0, 0.72, 0.72, 0]);
   const satelliteSpread = useTransform(stageSmooth, [0.54, 0.63], [0, 1]);
   const wheelOuterRotate = useTransform(stageSmooth, [0.54, 0.94], [-18, 32]);
 
-  // Reverse Ending Line Animation: Shoots down to bottom edge + rainbow bar as Ring 3 dismantles & slides UP
-  const exitLineScaleY = useTransform(stageSmooth, [0.9, 0.965], [0, 1]);
+  // ---- Bridge lines (declared after all three ring groups so they can read every ring's live Y) ----
+  const bridge1Top = useMotionTemplate`calc(50% + ${ring1GroupY} + ${RING1_R} * ${ringScale})`;
+  const bridge1Height = useMotionTemplate`max(0px, calc(${ring2GroupY} - ${ring1GroupY} - ${RING1_R} * ${ringScale} - ${RING2_R}))`;
+  const bridge1ScaleY = useTransform(stageSmooth, [0.195, 0.245], [0, 1]);
+  const bridge1Retract = useTransform(stageSmooth, [0.285, 0.34], [1, 0]);
+  const bridge1Opacity = useTransform(stageSmooth, [0.19, 0.2, 0.34, 0.35], [0, 1, 1, 0]);
+  const bridge1TipY = useTransform(stageSmooth, [0.195, 0.245], ['0%', '100%']);
+  const bridge1TipOpacity = useTransform(stageSmooth, [0.195, 0.2, 0.24, 0.26], [0, 1, 1, 0]);
+
+  const bridge2Top = useMotionTemplate`calc(50% + ${ring2GroupY} + ${RING2_R})`;
+  const bridge2Height = useMotionTemplate`max(0px, calc(${ring3GroupY} - ${ring2GroupY} - ${RING2_R} - ${ring3RadiusPx}px))`;
+  const bridge2ScaleY = useTransform(stageSmooth, [0.455, 0.505], [0, 1]);
+  const bridge2Retract = useTransform(stageSmooth, [0.545, 0.6], [1, 0]);
+  const bridge2Opacity = useTransform(stageSmooth, [0.45, 0.46, 0.6, 0.61], [0, 1, 1, 0]);
+  const bridge2TipY = useTransform(stageSmooth, [0.455, 0.505], ['0%', '100%']);
+  const bridge2TipOpacity = useTransform(stageSmooth, [0.455, 0.46, 0.5, 0.52], [0, 1, 1, 0]);
+
+  // Reverse Ending Line Animation: leaves Ring 3's 6 o'clock edge, drops to a clean T-junction with
+  // the rainbow bar at the bottom, then drains into the bar (so it never floats detached from anything).
+  const exitLineScaleY = useTransform(stageSmooth, [0.9, 0.945], [0, 1]);
+  const exitLineRetract = useTransform(stageSmooth, [0.958, 0.985], [1, 0]);
   const exitLineOpacity = useTransform(
     stageSmooth,
     [0.895, 0.92, 0.985, 1.0],
     [0, 1, 1, 0]
   );
-  const exitTipY = useTransform(stageSmooth, [0.9, 0.965], ['0%', '100%']);
+  const exitLineOnlyOpacity = useTransform(stageSmooth, [0.895, 0.9, 0.985, 0.99], [0, 1, 1, 0]);
+  const exitTipY = useTransform(stageSmooth, [0.9, 0.945], ['0%', '100%']);
+  const exitTipOpacity = useTransform(stageSmooth, [0.9, 0.905, 0.985, 0.99], [0, 1, 1, 0]);
   const exitBarScaleX = useTransform(stageSmooth, [0.945, 0.985], [0, 1]);
+  const exitLineTop = useMotionTemplate`calc(50% + ${ring3GroupY} + ${ring3RadiusPx}px)`;
 
   const mailtoHref = useMemo(() => {
     const subjectPrefix = `[${selectedTopic}]`;
@@ -982,8 +978,20 @@ export default function ContactSection() {
               strokeWidth="2.2"
               strokeLinecap="round"
               transform="rotate(-90 230 230)"
-              style={{ strokeDashoffset: orbitRingCoilOffset }}
-              opacity="0.72"
+              style={{ strokeDashoffset: orbitRingCoilOffset, opacity: orbitCoilOpacity }}
+            />
+            {/* Unwinds into 6 o'clock where the exit line leaves */}
+            <motion.circle
+              cx="230"
+              cy="230"
+              r="220"
+              pathLength={100}
+              strokeDasharray="100 100"
+              stroke="url(#orbital-dial-grad)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              transform="rotate(90 230 230)"
+              style={{ strokeDashoffset: orbitUncoilOffset, opacity: orbitUncoilOpacity }}
             />
           </svg>
         ) : null}
@@ -1243,13 +1251,16 @@ export default function ContactSection() {
       {!prefersReducedMotion ? (
         <div ref={stageRef} className="relative h-[900svh]">
           <div className="sticky top-0 flex h-[100svh] flex-col items-center justify-center overflow-hidden px-4 sm:px-6">
+            {/* Custom "signal chart" backdrop behind every ring / card */}
+            <ContactBackdrop progress={stageSmooth} />
+
             {/* Incoming Vertical Timeline String feeding cleanly into 12 o'clock */}
             <motion.div
               style={{
-                scaleY: leadStringScaleY,
+                height: leadStringHeight,
                 opacity: leadStringOpacity,
               }}
-              className="pointer-events-none absolute top-0 left-1/2 h-[calc(50%-min(31.94vw,163.8px)+2px)] w-[2px] -translate-x-1/2 origin-top will-change-transform"
+              className="pointer-events-none absolute top-0 left-1/2 z-10 w-[2px] -translate-x-1/2"
               aria-hidden="true"
             >
               <motion.div
@@ -1303,6 +1314,19 @@ export default function ContactSection() {
                     strokeLinecap="round"
                     transform="rotate(-90 210 210)"
                     style={{ strokeDashoffset: coilOffset, opacity: coilRingOpacity }}
+                  />
+                  {/* Unwinds back into 6 o'clock (starts there) where the bridge line departs */}
+                  <motion.circle
+                    cx="210"
+                    cy="210"
+                    r="172"
+                    pathLength={100}
+                    strokeDasharray="100 100"
+                    stroke="url(#contact-recoil-grad)"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    transform="rotate(90 210 210)"
+                    style={{ strokeDashoffset: ring1UncoilOffset, opacity: ring1UncoilOpacity }}
                   />
                   <defs>
                     <linearGradient
@@ -1407,15 +1431,26 @@ export default function ContactSection() {
             {/* Connecting Bridge Line 1: Travels smoothly between Ring 1 (6 o'clock) and Ring 2 (12 o'clock) */}
             <motion.div
               style={{
-                y: bridge1Y,
-                scaleY: bridge1ScaleY,
+                top: bridge1Top,
+                height: bridge1Height,
                 opacity: bridge1Opacity,
               }}
-              className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-[28vh] w-[2px] -translate-x-1/2 -translate-y-1/2 origin-top will-change-transform"
+              className="pointer-events-none absolute left-1/2 z-10 w-[2px] -translate-x-1/2"
               aria-hidden="true"
             >
-              <div className="h-full w-full bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)]" />
-              <div className="absolute bottom-0 left-1/2 h-3 w-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(66,133,244,0.85)]" />
+              <motion.div
+                style={{ scaleY: bridge1ScaleY }}
+                className="h-full w-full origin-top will-change-transform"
+              >
+                <motion.div
+                  style={{ scaleY: bridge1Retract }}
+                  className="h-full w-full origin-bottom bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)] will-change-transform"
+                />
+              </motion.div>
+              <motion.div
+                style={{ top: bridge1TipY, opacity: bridge1TipOpacity }}
+                className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(66,133,244,0.85)]"
+              />
             </motion.div>
 
             {/* GROUP 2: Ring 2 + Card 1 ($ curl whoami) — Slides UP together (+78vh -> 0vh -> -78vh) */}
@@ -1461,7 +1496,19 @@ export default function ContactSection() {
                     strokeWidth="2.4"
                     strokeLinecap="round"
                     transform="rotate(-90 230 230)"
-                    style={{ strokeDashoffset: card1RingCoilOffset }}
+                    style={{ strokeDashoffset: card1RingCoilOffset, opacity: card1CoilOpacity }}
+                  />
+                  <motion.circle
+                    cx="230"
+                    cy="230"
+                    r="224"
+                    pathLength={100}
+                    strokeDasharray="100 100"
+                    stroke="url(#card1-coil-grad)"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    transform="rotate(90 230 230)"
+                    style={{ strokeDashoffset: card1UncoilOffset, opacity: card1UncoilOpacity }}
                   />
                 </svg>
               </div>
@@ -1471,15 +1518,26 @@ export default function ContactSection() {
             {/* Connecting Bridge Line 2: Travels smoothly between Ring 2 (6 o'clock) and Ring 3 (12 o'clock) */}
             <motion.div
               style={{
-                y: bridge2Y,
-                scaleY: bridge2ScaleY,
+                top: bridge2Top,
+                height: bridge2Height,
                 opacity: bridge2Opacity,
               }}
-              className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-[28vh] w-[2px] -translate-x-1/2 -translate-y-1/2 origin-top will-change-transform"
+              className="pointer-events-none absolute left-1/2 z-10 w-[2px] -translate-x-1/2"
               aria-hidden="true"
             >
-              <div className="h-full w-full bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)]" />
-              <div className="absolute bottom-0 left-1/2 h-3 w-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(66,133,244,0.85)]" />
+              <motion.div
+                style={{ scaleY: bridge2ScaleY }}
+                className="h-full w-full origin-top will-change-transform"
+              >
+                <motion.div
+                  style={{ scaleY: bridge2Retract }}
+                  className="h-full w-full origin-bottom bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)] will-change-transform"
+                />
+              </motion.div>
+              <motion.div
+                style={{ top: bridge2TipY, opacity: bridge2TipOpacity }}
+                className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(66,133,244,0.85)]"
+              />
             </motion.div>
 
             {/* GROUP 3: Ring 3 + 8-Station Orbital Chronograph Wheel — Slides UP together (+78vh -> 0vh -> -58vh) */}
@@ -1497,15 +1555,23 @@ export default function ContactSection() {
             {/* Reverse Ending Line Animation: Ring 3 dismantles -> Line drops down to bottom edge + rainbow bar */}
             <motion.div
               style={{
-                scaleY: exitLineScaleY,
-                opacity: exitLineOpacity,
+                top: exitLineTop,
+                opacity: exitLineOnlyOpacity,
               }}
-              className="pointer-events-none absolute top-[calc(50%+128px)] md:top-[calc(50%+217px)] left-1/2 z-10 h-[calc(50%-128px)] md:h-[calc(50%-217px)] w-[2px] -translate-x-1/2 origin-top will-change-transform"
+              className="pointer-events-none absolute bottom-[17px] left-1/2 z-10 w-[2px] -translate-x-1/2"
               aria-hidden="true"
             >
-              <div className="h-full w-full bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)]" />
               <motion.div
-                style={{ top: exitTipY }}
+                style={{ scaleY: exitLineScaleY }}
+                className="h-full w-full origin-top will-change-transform"
+              >
+                <motion.div
+                  style={{ scaleY: exitLineRetract }}
+                  className="h-full w-full origin-bottom bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)] will-change-transform"
+                />
+              </motion.div>
+              <motion.div
+                style={{ top: exitTipY, opacity: exitTipOpacity }}
                 className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(66,133,244,0.85)]"
               />
             </motion.div>

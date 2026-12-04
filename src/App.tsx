@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import Lenis from 'lenis';
 import SearchPortalIntro from './components/SearchPortalIntro';
 import HeroProjectsStage from './components/HeroProjectsStage';
-import AchievementsTimelineSection from './components/AchievementsTimelineSection';
-import ContactSection from './components/ContactSection';
-import ClosingProfileSection from './components/ClosingProfileSection';
+// Below-the-fold sections load in a separate chunk so the intro isn't competing with them
+const AchievementsTimelineSection = lazy(() => import('./components/AchievementsTimelineSection'));
+const ContactSection = lazy(() => import('./components/ContactSection'));
+const ClosingProfileSection = lazy(() => import('./components/ClosingProfileSection'));
 
 export default function App() {
   const [showIntro, setShowIntro] = useState(true);
@@ -105,11 +106,13 @@ export default function App() {
         <main>
           <HeroProjectsStage revealed={isRevealed} />
 
-          <AchievementsTimelineSection scrollToY={scrollToY} />
+          <Suspense fallback={null}>
+            <AchievementsTimelineSection scrollToY={scrollToY} />
 
-          <ContactSection />
+            <ContactSection />
 
-          <ClosingProfileSection />
+            <ClosingProfileSection />
+          </Suspense>
         </main>
       </motion.div>
     </div>
