@@ -605,6 +605,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const textColRef = useRef<HTMLDivElement | null>(null);
   const portraitBoxRef = useRef<HTMLDivElement | null>(null);
+  const portraitWrapRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const bridgeRef = useRef<HTMLDivElement | null>(null);
   const programmaticScrollLockUntil = useRef<number>(0);
@@ -621,6 +622,30 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
     typeof window !== 'undefined' ? Math.min(1160, window.innerWidth - 48) : 1140
   );
   const [cardsOffsetInSticky, setCardsOffsetInSticky] = useState<number>(210);
+  // Place the mobile portrait and its labels around the viewport center.
+  const [portraitGeo, setPortraitGeo] = useState({ cy: 0, h: 0, frameH: 0 });
+
+  useLayoutEffect(() => {
+    const wrap = portraitWrapRef.current;
+    const frame = stickyFrameRef.current;
+    if (!wrap || !frame) return;
+    const measure = () => {
+      setPortraitGeo((prev) => {
+        const next = {
+          cy: Math.round(wrap.offsetTop + wrap.offsetHeight / 2),
+          h: wrap.offsetHeight,
+          frameH: frame.clientHeight,
+        };
+        return prev.cy === next.cy && prev.h === next.h && prev.frameH === next.frameH ? prev : next;
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrap);
+    ro.observe(frame);
+    if (textColRef.current) ro.observe(textColRef.current);
+    return () => ro.disconnect();
+  }, []);
 
   const [isAct3Active, setIsAct3Active] = useState<boolean>(false);
   const [isUnfolded, setIsUnfolded] = useState<boolean>(false);
@@ -673,7 +698,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
 
   const smoothProgress = useSpring(scrollYProgress, SCROLL_SPRING);
 
-  // Scroll-synced convergence bridge from last project card -> Achievements Ring
+  // Connect the project deck to the timeline.
   const { scrollYProgress: bridgeRaw } = useScroll({
     target: bridgeRef,
     offset: ['start end', 'end start'],
@@ -682,15 +707,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
   const bridgeHorizonOpacity = useTransform(bridgeRaw, [0.05, 0.3, 0.65], [0, 0.9, 0]);
   const bridgeDotOpacity = useTransform(bridgeRaw, [0.18, 0.35, 0.72], [0, 1, 0.85]);
 
-  // --------------------------------------------------------------------------
-  // Extended 3-Act Choreography inside ONE sticky stage (500svh total runway)
-  // 0.00..0.07: Act 1 Hero Card
-  // 0.07..0.24: Act 1 -> Act 2 (Hero shell dissolves; Portrait shrinks & centers; Continuous sideways marquee)
-  // 0.24..0.43: Extended Act 2 Resting Hold (~76svh of scroll so Page 2 breathes cleanly)
-  // 0.43..0.55: Act 2 -> Act 3 In-Place Morph (Portrait recedes softly while Projects Fanned Deck blooms)
-  // 0.55..1.00: Extended Act 3 Fanned Deck Hold (~180svh of scroll before unfolding)
-  // Past 1.00: Self-completing forward & reverse unfold into stacked rows below
-  // --------------------------------------------------------------------------
+  // Scroll moves from the hero to the project deck, then unfolds the cards.
   const cardChromeOpacity = useTransform(smoothProgress, [0.05, 0.20], [1, 0]);
   const copyOpacity = useTransform(smoothProgress, [0.03, 0.16], [1, 0]);
   const copyY = useTransform(smoothProgress, [0.03, 0.19], [0, -44]);
@@ -706,16 +723,19 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
     [0.06, 0.24],
     ['0%', isDesktopViewport ? '-50%' : '0%']
   );
-  const portraitY = useTransform(
-    smoothProgress,
-    [0.06, 0.24],
-    ['0%', isDesktopViewport ? '1%' : viewportH < 740 ? '-27%' : '-24%']
-  );
+  // Place the mobile portrait at 46% of the viewport.
+  const mobileTargetCy = (portraitGeo.frameH || viewportH) * 0.46;
+  const mobileShiftY = portraitGeo.cy ? Math.round(mobileTargetCy - portraitGeo.cy) : 0;
+  const mobileShrunkH = portraitGeo.h * mobileShrunkScale;
+  const mobileLabelTop = Math.max(18, Math.round(mobileTargetCy - mobileShrunkH / 2 - 52));
+  const mobileQuoteTop = Math.round(mobileTargetCy + mobileShrunkH / 2 + 22);
+  const portraitYOut: (string | number)[] = isDesktopViewport ? ['0%', '1%'] : [0, mobileShiftY];
+  const portraitY = useTransform(smoothProgress, [0.06, 0.24], portraitYOut);
   const portraitRadius = useTransform(smoothProgress, [0.06, 0.23], [0, 22]);
   const scrimOpacity = useTransform(smoothProgress, [0.05, 0.21], [1, 0]);
   const shrunkFrameOpacity = useTransform(smoothProgress, [0.14, 0.25], [0, 1]);
 
-  // Act 2 -> Act 3 in-place dissolve of Act 2 Portrait & Quotes
+  // Fade out the portrait and quote before projects appear.
   const act2GroupOpacity = useTransform(smoothProgress, [0.43, 0.54], [1, 0]);
   const act2GroupScale = useTransform(smoothProgress, [0.43, 0.55], [1, 0.84]);
   const act2GroupY = useTransform(smoothProgress, [0.43, 0.55], [0, -38]);
@@ -737,7 +757,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
   const bottomQuoteOpacity = useTransform(smoothProgress, [0.23, 0.31, 0.43, 0.52], [0, 1, 1, 0]);
   const bottomQuoteY = useTransform(smoothProgress, [0.23, 0.31, 0.43, 0.52], [20, 0, 0, -14]);
 
-  // Act 3 In-Place Bloom directly inside the same sticky stage
+  // Reveal projects in the same sticky stage.
   const act3Opacity = useTransform(smoothProgress, [0.45, 0.56], [0, 1]);
   const act3Scale = useTransform(smoothProgress, [0.45, 0.56], [0.88, 1]);
   const act3Y = useTransform(smoothProgress, [0.45, 0.56], [38, 0]);
@@ -749,8 +769,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
     }
   });
 
-  // Trigger forward unfold right after the extended fanned arc hold ends,
-  // and reverse smoothly back into the fanned arc on upward scroll (with hysteresis).
+  // Unfold after the deck hold; reverse on upward scroll.
   const evaluateUnfoldTrigger = useCallback(() => {
     if (prefersReducedMotion) return;
     if (Date.now() < programmaticScrollLockUntil.current) return;
@@ -806,7 +825,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
         ? 302
         : Math.round(portraitW * 1.48);
 
-  const slotHeight = isDesktop ? 368 : 560;
+  const slotHeight = isDesktop ? 368 : 690;
   const slotGap = isDesktop ? 28 : 24;
   const slotPitch = slotHeight + slotGap;
 
@@ -967,9 +986,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
 
   return (
     <div id="about" className="relative bg-[#06070B]">
-      {/* Unified 3-Act Sticky Runway (500svh gives generous scroll holds on Act 2 and Act 3 Fanned Arc) */}
       <div ref={stageRef} className="relative h-[500svh]">
-        {/* Navbar anchor for #works positioned squarely inside the extended Fanned Arc Hold */}
         <div
           id="works"
           style={{ top: '310svh' }}
@@ -977,12 +994,10 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
           aria-hidden="true"
         />
 
-        {/* Sticky viewport: overflow-x-clip keeps sticky active while letting unfolded rows extend downward */}
         <div
           ref={stickyFrameRef}
           className="sticky top-0 h-[100svh] w-full overflow-x-clip"
         >
-          {/* Background Act 2 Continuous Sideways Marquee Layer (clipped independently) */}
           <motion.div
             style={{ opacity: marqueeOpacity, scale: marqueeScale }}
             className="pointer-events-none absolute inset-0 z-0 flex flex-col justify-center gap-2 overflow-hidden select-none"
@@ -1034,15 +1049,17 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
             </motion.div>
           </motion.div>
 
-          {/* Act 1 & Act 2 Foreground Layer — Full-Bleed Screen Filling */}
           <div
             className={`absolute inset-0 z-10 flex items-stretch justify-center ${
               isAct3Active ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
           >
-            {/* Act 2 Top Eyebrow */}
             <motion.div
-              style={{ opacity: topLabelOpacity, y: topLabelY }}
+              style={{
+                opacity: topLabelOpacity,
+                y: topLabelY,
+                ...(isDesktopViewport ? {} : { top: mobileLabelTop }),
+              }}
               className="pointer-events-none absolute inset-x-0 top-6 z-20 flex flex-col items-center text-center sm:top-8"
             >
               <span className="google-gradient-text font-mono text-[11px] font-medium uppercase tracking-[0.26em]">
@@ -1054,7 +1071,6 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
               />
             </motion.div>
 
-            {/* Act 1 Full-Screen Stage + Shrinking Portrait */}
             <motion.div
               ref={cardRef}
               initial={{ opacity: 0, y: 12 }}
@@ -1082,11 +1098,11 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
                 <HeroTextFluidOverlay textColRef={textColRef} cardRef={cardRef} paused={!active} />
               </motion.div>
 
-              <div className="relative z-10 flex h-full w-full flex-col md:flex-row">
+              <div className="relative z-10 flex h-full w-full flex-col max-md:justify-center md:flex-row">
                 <motion.div
                   ref={textColRef}
                   style={{ opacity: copyOpacity, y: copyY }}
-                  className="relative z-10 flex w-full shrink-0 flex-col justify-center px-7 pt-10 pb-2 sm:px-12 sm:pt-12 md:h-full md:w-[50%] md:py-12 md:pl-14 lg:pl-24 md:pr-6"
+                  className="relative z-10 flex w-full shrink-0 flex-col justify-center px-7 pb-4 sm:px-12 md:h-full md:w-[50%] md:py-12 md:pl-14 lg:pl-24 md:pr-6"
                 >
                   <div className="max-w-[540px]">
                     <div className="mb-2.5 overflow-hidden">
@@ -1128,6 +1144,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
                 </motion.div>
 
                 <motion.div
+                  ref={portraitWrapRef}
                   style={{
                     scale: portraitScale,
                     x: portraitX,
@@ -1135,7 +1152,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
                     borderRadius: portraitRadius,
                     willChange: 'transform',
                   }}
-                  className="relative flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none"
+                  className="relative h-[min(118vw,58svh)] w-full shrink-0 overflow-hidden md:h-full md:w-[50%] md:flex-none"
                 >
                   <motion.div
                     style={{ opacity: shrunkFrameOpacity, borderRadius: portraitRadius }}
@@ -1146,7 +1163,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
                   </motion.div>
 
                   <motion.div
-                    className="absolute inset-0 flex items-start justify-center pt-1 md:block md:h-full md:w-full md:pt-0 [container-type:size]"
+                    className="absolute inset-0 md:block md:h-full md:w-full [container-type:size]"
                     initial={{ opacity: 0 }}
                     animate={active ? { opacity: 1 } : { opacity: 0 }}
                     transition={{ duration: 0.9, delay: 0.2, ease: EASE_HERO }}
@@ -1154,7 +1171,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
                     {!imageError ? (
                       <div
                         ref={portraitBoxRef}
-                        className="hero-portrait-mask relative h-[min(100cqw,100cqh)] w-[min(100cqw,100cqh)] md:h-full md:w-full"
+                        className="hero-portrait-mask relative h-full w-full"
                       >
                         <img
                           src={PROFILE.portraitSrc}
@@ -1197,9 +1214,12 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
               </div>
             </motion.div>
 
-            {/* Act 2 Bottom Statement */}
             <motion.div
-              style={{ opacity: bottomQuoteOpacity, y: bottomQuoteY }}
+              style={{
+                opacity: bottomQuoteOpacity,
+                y: bottomQuoteY,
+                ...(isDesktopViewport ? {} : { top: mobileQuoteTop, bottom: 'auto' }),
+              }}
               className="pointer-events-none absolute inset-x-0 bottom-6 z-20 mx-auto max-w-[38ch] px-6 text-center sm:bottom-9"
             >
               <p className="text-base sm:text-xl font-medium tracking-tight text-zinc-200">
@@ -1211,14 +1231,13 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
             </motion.div>
           </div>
 
-          {/* Act 3 Layer: Blooms IN-PLACE inside the same sticky stage -> extends into unfolded stack below */}
           <motion.div
             style={{
               opacity: act3Opacity,
               scale: act3Scale,
               y: act3Y,
             }}
-            className={`relative z-30 mx-auto w-full max-w-[1160px] px-4 pt-6 sm:px-6 sm:pt-10 ${
+            className={`relative z-30 mx-auto w-full max-w-[1160px] px-4 pt-[22svh] sm:px-6 md:pt-10 ${
               isAct3Active ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -1270,33 +1289,27 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
         </div>
       </div>
 
-      {/* Natural flow runway spacer occupied smoothly by the unfolded project stack */}
       <div
         style={{ height: `${trailingSpacerPx}px` }}
         className="pointer-events-none w-full"
         aria-hidden="true"
       />
 
-      {/* Seamless Optical Convergence Bridge into Achievements Timeline Ring */}
       <div
         ref={bridgeRef}
         className="pointer-events-none relative mx-auto flex h-44 max-w-[1160px] flex-col items-center justify-start overflow-hidden px-4 sm:h-52 sm:px-6"
         aria-hidden="true"
       >
-        {/* Collapsing horizontal horizon bar */}
         <motion.div
           style={{ scaleX: bridgeHorizonScaleX, opacity: bridgeHorizonOpacity }}
           className="google-gradient-bar h-[1.5px] w-full origin-center will-change-transform"
         />
 
-        {/* Center convergence spark */}
         <motion.div
           style={{ opacity: bridgeDotOpacity }}
           className="-mt-1.5 h-3 w-3 rounded-full bg-white shadow-[0_0_20px_5px_rgba(66,133,244,0.85)]"
         />
 
-        {/* Vertical Google-gradient beam: always runs the full way to the section seam, where the
-            Timeline's incoming conduit continues it to the ring (no gap, no independent draw-in). */}
         <div className="h-full w-[2px] bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)]" />
       </div>
     </div>

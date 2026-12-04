@@ -1,7 +1,4 @@
-// ============================================================================
-// Shared WebGL Navier-Stokes Ping-Pong FBO Fluid Engine (landonorris.com style)
-// Supports WebGL2 RGBA16F, WebGL1 HalfFloat/Float, and RGBA8 biased fallback.
-// ============================================================================
+// WebGL fluid solver with format fallbacks, based on landonorris.com.
 
 export const BASE_VERTEX = `
   attribute vec2 aPos;
@@ -558,7 +555,7 @@ export function initFluidSimulation(
       input.coordsOldX = input.coordsX;
       input.coordsOldY = input.coordsY;
     } else {
-      // Calm continuous organic sweep across text & portrait
+      // Add a slow sweep.
       const ix = isDesktop
         ? Math.sin(tSec * 0.52) * 0.74 + Math.sin(tSec * 0.24) * 0.14
         : Math.sin(tSec * 0.65) * 0.62;
@@ -578,7 +575,7 @@ export function initFluidSimulation(
       input.idleOldY = iy;
     }
 
-    // Occasional restrained random splash whip (active only ~0.48s every 3.4s)
+    // Add an occasional splash.
     const period = 3.4;
     const burstCycle = Math.floor(tSec / period);
     const burstElapsed = tSec % period;
@@ -624,7 +621,7 @@ export function initFluidSimulation(
 
     gl.disable(gl.BLEND);
 
-    // 1. Advection (BFECC) : vel0 -> vel1
+    // 1. Advect velocity.
     gl.bindFramebuffer(gl.FRAMEBUFFER, vel1!.framebuffer);
     gl.viewport(0, 0, fboDims.w, fboDims.h);
     gl.useProgram(progAdvect);
@@ -640,7 +637,7 @@ export function initFluidSimulation(
     gl.uniform1f(uAdvect.uEncodeBias, useEncodeBias);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-    // 2. External Force Splat with 2-step interpolation + secondary random splash jet
+    // 2. Apply forces and splashes.
     const forceMag = Math.hypot(fx, fy);
     let activeVel = vel1!;
     if (forceMag > 0.0005) {
@@ -693,7 +690,7 @@ export function initFluidSimulation(
       }
     }
 
-    // Secondary random splash burst across left/right sides
+    // Add a side splash.
     const s2Fx = splashDx * 0.42 * SIM.mouseForce;
     const s2Fy = splashDy * 0.42 * SIM.mouseForce;
     if (Math.hypot(s2Fx, s2Fy) > 0.001) {
@@ -736,7 +733,7 @@ export function initFluidSimulation(
       activeVel = writeFbo2;
     }
 
-    // 3. Divergence : activeVel -> divFbo
+    // 3. Calculate divergence.
     gl.bindFramebuffer(gl.FRAMEBUFFER, divFbo!.framebuffer);
     gl.viewport(0, 0, fboDims.w, fboDims.h);
     gl.useProgram(progDiv);
@@ -749,7 +746,7 @@ export function initFluidSimulation(
     gl.uniform1f(uDiv.uEncodeBias, useEncodeBias);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-    // 4. Poisson Pressure Relaxation
+    // 4. Solve pressure.
     let pOut = press1!;
     gl.useProgram(progPoisson);
     bindQuad(progPoisson);
@@ -770,7 +767,7 @@ export function initFluidSimulation(
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
 
-    // 5. Pressure Projection -> finalVel
+    // 5. Project pressure to velocity.
     const finalVel = activeVel === vel0 ? vel1! : vel0!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, finalVel.framebuffer);
     gl.viewport(0, 0, fboDims.w, fboDims.h);
@@ -821,7 +818,7 @@ export function initFluidSimulation(
   };
 }
 
-// Compute sub-rectangle of childEl inside cardEl in WebGL bottom-left [0,1] UV coords
+// Find child bounds in the card's WebGL UV space.
 export function computeSubRect(cardEl: HTMLElement, childEl: HTMLElement): [number, number, number, number] {
   const card = cardEl.getBoundingClientRect();
   const child = childEl.getBoundingClientRect();

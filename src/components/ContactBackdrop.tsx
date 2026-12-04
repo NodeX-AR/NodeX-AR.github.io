@@ -9,11 +9,11 @@ import {
 } from 'motion/react';
 
 interface ContactBackdropProps {
-  /** Scroll progress of the Contact stage (0..1). Drives gentle parallax / rotation. */
+  /** Contact section progress from 0 to 1. */
   progress: MotionValue<number>;
 }
 
-// Fine film grain as an inline SVG (static, no runtime cost).
+// SVG film grain.
 const GRAIN_URL = `url("data:image/svg+xml,${encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>"
 )}")`;
@@ -21,20 +21,15 @@ const GRAIN_URL = `url("data:image/svg+xml,${encodeURIComponent(
 const FADE_EDGES =
   'linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%)';
 
-/**
- * "Signal chart" backdrop for the Contact stage: a rotating orbital graticule with degree ticks,
- * satellites on their own orbits, radar pulses and a slow sweep emanating from the rings, a
- * parallax dot-matrix, drifting aurora, cursor-reactive light, HUD frame + film grain.
- * Everything animates with transforms/opacity only (compositor-friendly).
- */
+/** Contact backdrop with orbit, radar, and cursor effects. */
 function ContactBackdropImpl({ progress }: ContactBackdropProps) {
-  // Scroll-linked parallax / rotation
+  // Follow scroll.
   const dotsY = useTransform(progress, [0, 1], [0, -240]);
   const dotsAccentY = useTransform(progress, [0, 1], [0, -420]);
   const chartRotate = useTransform(progress, [0, 1], [-24, 66]);
   const chartScale = useTransform(progress, [0, 0.5, 1], [0.92, 1.04, 0.98]);
 
-  // ---- Pointer interaction (all coordinates are relative to this backdrop) ----
+  // Pointer positions use backdrop coordinates.
   const rootRef = useRef<HTMLDivElement | null>(null);
   const coordRef = useRef<HTMLSpanElement | null>(null);
   const [pings, setPings] = useState<Array<{ id: number; x: number; y: number; c: string }>>([]);
@@ -48,7 +43,7 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
   const snx = useSpring(nx, { stiffness: 55, damping: 20, mass: 0.9 });
   const sny = useSpring(ny, { stiffness: 55, damping: 20, mass: 0.9 });
 
-  // Layered parallax: far layers drift opposite to the cursor, near layers follow it
+  // Move far layers opposite the cursor.
   const chartX = useTransform(snx, [-1, 1], [-26, 26]);
   const chartY = useTransform(sny, [-1, 1], [-20, 20]);
   const dotsX = useTransform(snx, [-1, 1], [16, -16]);
@@ -118,7 +113,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
       style={{ WebkitMaskImage: FADE_EDGES, maskImage: FADE_EDGES }}
       aria-hidden="true"
     >
-      {/* Base vignette */}
       <div
         className="absolute inset-0"
         style={{
@@ -127,7 +121,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         }}
       />
 
-      {/* Drifting aurora (radial gradients, no blur filters) — follows the cursor slightly */}
       <motion.div style={{ x: auroraX, y: auroraY }} className="absolute inset-0 will-change-transform">
       <div
         className="cbd-drift-a absolute -top-[18%] -left-[14%] h-[78%] w-[62%]"
@@ -152,7 +145,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
       />
       </motion.div>
 
-      {/* Parallax dot-matrix: fine field + sparse accent nodes, both radially masked */}
       <div
         className="absolute inset-0"
         style={{
@@ -185,7 +177,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         </motion.div>
       </div>
 
-      {/* Cursor-revealed dot lattice: the grid lights up in a soft Google-blue halo around the pointer */}
       <motion.div
         className="absolute inset-0 hidden md:block"
         style={{ WebkitMaskImage: revealMask, maskImage: revealMask }}
@@ -203,7 +194,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         </motion.div>
       </motion.div>
 
-      {/* Radar pulses emanating from behind the rings */}
       <div className="absolute inset-0">
         {[
           { delay: '0s', color: 'rgba(66,133,244,0.55)' },
@@ -223,7 +213,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         ))}
       </div>
 
-      {/* Slow radar sweep (conic wedge masked to an annulus) */}
       <div
         className="cbd-sweep absolute inset-0 m-auto rounded-full"
         style={{
@@ -238,11 +227,10 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         }}
       />
 
-      {/* Orbital graticule: degree ticks, orbits, tilted ellipse, satellites. Scroll rotates it. */}
       <motion.div
         style={{ rotate: chartRotate, scale: chartScale, x: chartX, y: chartY }}
         className="absolute inset-0 m-auto will-change-transform"
-        // size set inline so it centres via margin:auto
+        // Inline size lets auto margins center the chart.
       >
         <div
           className="absolute inset-0 m-auto"
@@ -258,13 +246,11 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
               </linearGradient>
             </defs>
 
-            {/* concentric range rings */}
             {[130, 215, 305, 405].map((r) => (
               <circle key={r} r={r} stroke="rgba(255,255,255,0.055)" strokeWidth="1" />
             ))}
             <circle r={260} stroke="rgba(255,255,255,0.05)" strokeWidth="1" strokeDasharray="2 9" />
 
-            {/* radial spokes */}
             {Array.from({ length: 12 }).map((_, i) => (
               <line
                 key={i}
@@ -278,7 +264,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
               />
             ))}
 
-            {/* degree tick ring: minor every 3°, major every 30° */}
             <circle
               r={470}
               pathLength={360}
@@ -297,7 +282,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
             />
             <circle r={455} stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
 
-            {/* cardinal labels */}
             {[
               ['000', 0, -488],
               ['090', 488, 4],
@@ -318,7 +302,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
               </text>
             ))}
 
-            {/* tilted transfer ellipse in Google spectrum */}
             <ellipse
               rx="430"
               ry="158"
@@ -329,7 +312,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
               transform="rotate(-24)"
             />
 
-            {/* satellites: each on its own orbit with a comet trail */}
             <g className="cbd-sat" style={{ animationDuration: '46s' }}>
               <circle r={305} stroke="#4285F4" strokeWidth="1.6" strokeLinecap="round" pathLength={360} strokeDasharray="34 326" opacity="0.55" />
               <circle cx={305 * Math.cos((34 * Math.PI) / 180)} cy={305 * Math.sin((34 * Math.PI) / 180)} r="9" fill="rgba(66,133,244,0.25)" />
@@ -349,7 +331,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         </div>
       </motion.div>
 
-      {/* Cursor-reactive light */}
       <motion.div
         style={{
           x: lightX,
@@ -360,7 +341,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         className="absolute top-0 left-0 hidden h-[520px] w-[520px] will-change-transform md:block"
       />
 
-      {/* HUD frame: corner brackets + telemetry */}
       <div className="absolute inset-4 sm:inset-6 md:inset-8">
         <span className="absolute top-0 left-0 h-5 w-5 border-t border-l border-white/25" />
         <span className="absolute top-0 right-0 h-5 w-5 border-t border-r border-white/25" />
@@ -385,7 +365,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         </div>
       </div>
 
-      {/* Click pings: a ripple in a Google colour wherever you press */}
       {pings.map((p) => (
         <span
           key={p.id}
@@ -394,7 +373,6 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         />
       ))}
 
-      {/* Film grain */}
       <div
         className="absolute inset-0 opacity-[0.07]"
         style={{ backgroundImage: GRAIN_URL, backgroundSize: '220px 220px' }}

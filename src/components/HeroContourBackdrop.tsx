@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
 
 interface HeroContourBackdropProps {
-  /** When true the render loop idles (used while the intro plays). */
+  /** Pause rendering during the intro. */
   paused?: boolean;
   cardRef: React.RefObject<HTMLDivElement | null>;
 }
@@ -16,7 +16,7 @@ const CONTOUR_VS = `
   }
 `;
 
-// Replicates landonorris.com backgroundNoise (f9) + 4-neighbor contour edge detector
+// Noise and contour effect based on landonorris.com.
 const CONTOUR_FS = `
   precision highp float;
   varying vec2 vUv;
@@ -109,7 +109,7 @@ const CONTOUR_FS = `
     float line = (r != c || l != c || u != c || d != c) ? 1.0 : 0.0;
     float softZone = c * 0.018;
 
-    // Fade gently near left/right text padding so typography reads razor-sharp
+    // Fade near the text edges.
     vec3 tint = vec3(0.76, 0.72, 0.94);
     float alpha = line * 0.085 + softZone;
     gl_FragColor = vec4(tint, alpha);

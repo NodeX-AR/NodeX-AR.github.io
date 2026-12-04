@@ -9,7 +9,7 @@ import {
 } from './fluidEngine';
 
 interface FluidPortraitOverlayProps {
-  /** When true the render loop idles (used while the intro plays). */
+  /** Pause rendering during the intro. */
   paused?: boolean;
   overlaySrc: string;
   containerRef: React.RefObject<HTMLDivElement | null>;
@@ -28,18 +28,18 @@ const PORTRAIT_COMPOSITE_FRAGMENT = `
   ${VEL_CODEC}
 
   void main() {
-    // Map local portrait UV into unified Hero card simulation UVs
+    // Map portrait coordinates to the card.
     vec2 cardUv = uSubRect.xy + uv * uSubRect.zw;
     vec2 fluidUv = vec2(0.015 + cardUv.x * 0.97, 0.015 + cardUv.y * 0.97);
     vec2 vel = readVel(uVelocity, fluidUv);
     float len = length(vel);
 
-    // Exact tN velocity-to-color transform from landonorris.com
+    // Convert velocity to color.
     vec2 velNorm = vel * 0.5 + 0.5;
     vec3 fColor = mix(vec3(1.0), vec3(velNorm.x, velNorm.y, 1.0), len);
     float invR = 1.0 - fColor.r;
 
-    // Sleek curling liquid ribbons revealing portrait overlay cleanly
+    // Draw liquid ribbons over the portrait.
     float fluidSignal = max(invR, len * 0.42);
 
     float edgeRipple =
@@ -48,7 +48,7 @@ const PORTRAIT_COMPOSITE_FRAGMENT = `
 
     float revealMask = smoothstep(0.096, 0.122, field);
 
-    // Match CSS object-cover object-center + verified 1.5% facial landmark alignment
+    // Match the portrait crop and alignment.
     vec2 screenTopUv = vec2(uv.x, 1.0 - uv.y);
     float aspect = uRes.x / max(uRes.y, 1.0);
     float imgAspect = uImgRes.x / max(uImgRes.y, 1.0);

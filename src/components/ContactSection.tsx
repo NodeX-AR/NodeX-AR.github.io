@@ -264,7 +264,7 @@ function AnimatedCopyButton({
               : 'border-white/15 bg-[#090B11] text-zinc-200 hover:border-white/40 hover:text-white'
         }`}
       >
-        {/* Expanding Emerald Click Ripple */}
+
         <AnimatePresence>
           {copied ? (
             <motion.span
@@ -431,7 +431,7 @@ export default function ContactSection() {
     formatKolkataTime(new Date())
   );
 
-  // Live cursor spotlight inside Card 1
+  // Cursor spotlight in the card.
   const mouseX = useMotionValue(320);
   const mouseY = useMotionValue(140);
   const spotlightBg = useMotionTemplate`radial-gradient(460px circle at ${mouseX}px ${mouseY}px, rgba(66, 133, 244, 0.14), rgba(234, 67, 53, 0.06) 45%, transparent 76%)`;
@@ -475,15 +475,7 @@ export default function ContactSection() {
     setSelectedIdx(idx);
   };
 
-  // =========================================================================
-  // UNIFIED ONE-PAGER FINALE STAGE (h-[900svh]) — CONTINUOUS SLIDE-TRACK + RING COIL:
-  // 0.00..0.19 -> Top line coils Ring 1 (OPEN CHANNEL) at center
-  // 0.19..0.29 -> Ring 1 clips off & slides UP (-78vh) while Bridge Line 1 leads Ring 2 UP (+78vh -> 0vh)
-  // 0.29..0.45 -> Ring 2 + Card 1 (whoami) hold centered & interactive
-  // 0.45..0.55 -> Ring 2 clips off & slides UP (-78vh) while Bridge Line 2 leads Ring 3 UP (+78vh -> 0vh)
-  // 0.55..0.88 -> Ring 3 + 8-Station Orbital Profiles hold centered & interactive
-  // 0.88..1.00 -> Ring 3 dismantles & slides UP while reverse Exit Line drops to bottom
-  // =========================================================================
+  // Scroll through rings, the card, and orbital profiles.
   const { scrollYProgress: stageRaw } = useScroll({
     target: stageRef,
     offset: ['start end', 'end end'],
@@ -491,7 +483,7 @@ export default function ContactSection() {
 
   const stageSmooth = useSpring(stageRaw, SCROLL_SPRING);
 
-  // Track pointer-events phase + gentle auto-cycle across extended orbital scroll
+  // Set the active stage and cycle profiles during scroll.
   useMotionValueEvent(stageSmooth, 'change', (p) => {
     const nextPhase: StagePhase =
       p < 0.26 ? 'ring' : p < 0.51 ? 'card1' : 'orbit';
@@ -504,14 +496,12 @@ export default function ContactSection() {
     }
   });
 
-  // ---- Ring geometry (CSS lengths) shared by every connector line so each line starts/ends
-  // exactly on a ring's edge. Ring 1 / Ring 2 radii are viewport-clamped; Ring 3 is the orbital arena.
+  // Shared ring sizes keep connector endpoints aligned.
   const RING1_R = 'min(31.94vw, 163.8px)'; // r=172 of a min(78vw,400px) 420-viewBox, at scale 1
   const RING2_R = 'min(44.8vw, 228.87px)'; // r=224 of a min(92vw,470px) 460-viewBox
   const ring3RadiusPx = ((isDesktop ? 454 : 268) * 220) / 460; // r=220 of the 460-viewBox arena
 
-  // Phase A: Ring 1 (OPEN CHANNEL) — the incoming line stays attached to the Timeline spine above
-  // while the page scrolls (stage pins at progress ~0.111), then is absorbed into the ring as it coils.
+  // Keep the incoming line attached until Ring 1 absorbs it.
   const leadStringRetractY = useTransform(stageSmooth, [0.115, 0.175], [1, 0]);
   const leadStringOpacity = useTransform(stageSmooth, [0.0, 0.175, 0.19], [1, 1, 0]);
   const incomingTipY = useTransform(stageSmooth, [0.0, 0.108], ['0%', '100%']);
@@ -531,10 +521,10 @@ export default function ContactSection() {
     [0.015, 0.07, 0.21, 0.28],
     [0.35, 1, 1, 0]
   );
-  // Ring 1 draws in from 12 o'clock (where the incoming line lands) ...
+  // Ring 1 draws in from the top.
   const coilOffset = useTransform(stageSmooth, [0.115, 0.188], [100, 0]);
   const coilRingOpacity = useTransform(stageSmooth, [0.11, 0.125, 0.19, 0.195], [0, 1, 1, 0]);
-  // ... and later unwinds back into 6 o'clock, where the bridge line departs.
+  // It unwinds from the bottom.
   const ring1UncoilOffset = useTransform(stageSmooth, [0.195, 0.255], [0, 100]);
   const ring1UncoilOpacity = useTransform(stageSmooth, [0.19, 0.195, 0.25, 0.265], [0, 1, 1, 0]);
   const segRingOpacity = useTransform(
@@ -554,14 +544,12 @@ export default function ContactSection() {
     [0, 1, 1, 0]
   );
 
-  // Lead line height tracks the ring's live 12 o'clock edge (the ring scales 0.92 -> 1).
+  // Match the lead line to the ring's top edge.
   const leadStringHeight = useMotionTemplate`calc(50% - ${RING1_R} * ${ringScale} + 1px)`;
 
-  // Connecting Bridge Line 1: always spans exactly Ring 1's 6 o'clock edge -> Ring 2's 12 o'clock edge
-  // (top/height are derived from both rings' live positions, so it can never detach from either).
-  // It is drawn out of Ring 1 as the ring unwinds, then absorbed into Ring 2 as that ring coils in.
+  // Bridge 1 joins Ring 1's bottom to Ring 2's top.
 
-  // Phase B: Ring 2 + Card 1 ($ curl whoami) — Slides UP together (+78vh -> 0vh -> -78vh)
+  // Move Ring 2 and its card together.
   const ring2GroupY = useTransform(
     stageSmooth,
     [0.21, 0.3, 0.45, 0.54],
@@ -572,22 +560,22 @@ export default function ContactSection() {
     [0.21, 0.28, 0.46, 0.53],
     [0, 1, 1, 0]
   );
-  // Ring 2 coils in from 12 o'clock, then unwinds into 6 o'clock (where Bridge 2 departs).
+  // Ring 2 coils in at the top and unwinds at the bottom.
   const card1RingCoilOffset = useTransform(stageSmooth, [0.275, 0.35], [100, 0]);
   const card1CoilOpacity = useTransform(stageSmooth, [0.445, 0.45], [1, 0]);
   const card1UncoilOffset = useTransform(stageSmooth, [0.45, 0.51], [0, 100]);
   const card1UncoilOpacity = useTransform(stageSmooth, [0.445, 0.45, 0.505, 0.52], [0, 1, 1, 0]);
 
-  // Sideways moving ribbons subtly anchor backdrop depth across Card 1 & Orbital Wheel
+  // Ribbons add depth behind the card and wheel.
   const ribbonsOpacity = useTransform(
     stageSmooth,
     [0.28, 0.35, 0.55, 0.88, 0.94],
     [0, 0.85, 0.65, 0.4, 0]
   );
 
-  // Connecting Bridge Line 2: spans Ring 2's 6 o'clock edge -> Ring 3's 12 o'clock edge (see Bridge 1).
+  // Bridge 2 joins Ring 2's bottom to Ring 3's top.
 
-  // Phase C: Ring 3 + Orbital Profiles — Slides UP together (+78vh -> 0vh), holds, dismantles & slides UP
+  // Move Ring 3 and its profiles together.
   const ring3GroupY = useTransform(
     stageSmooth,
     [0.47, 0.56, 0.88, 0.97],
@@ -598,7 +586,7 @@ export default function ContactSection() {
     [0.47, 0.54, 0.89, 0.96],
     [0, 1, 1, 0]
   );
-  // Ring 3 coils in from 12 o'clock (Bridge 2 lands there), then unwinds into 6 o'clock where the exit line leaves.
+  // Ring 3 coils in at the top and unwinds at the bottom.
   const orbitRingCoilOffset = useTransform(stageSmooth, [0.535, 0.61], [100, 0]);
   const orbitCoilOpacity = useTransform(stageSmooth, [0.875, 0.88], [0.72, 0]);
   const orbitUncoilOffset = useTransform(stageSmooth, [0.88, 0.94], [0, 100]);
@@ -606,7 +594,7 @@ export default function ContactSection() {
   const satelliteSpread = useTransform(stageSmooth, [0.54, 0.63], [0, 1]);
   const wheelOuterRotate = useTransform(stageSmooth, [0.54, 0.94], [-18, 32]);
 
-  // ---- Bridge lines (declared after all three ring groups so they can read every ring's live Y) ----
+  // Define bridges after ring positions are ready.
   const bridge1Top = useMotionTemplate`calc(50% + ${ring1GroupY} + ${RING1_R} * ${ringScale})`;
   const bridge1Height = useMotionTemplate`max(0px, calc(${ring2GroupY} - ${ring1GroupY} - ${RING1_R} * ${ringScale} - ${RING2_R}))`;
   const bridge1ScaleY = useTransform(stageSmooth, [0.195, 0.245], [0, 1]);
@@ -623,8 +611,7 @@ export default function ContactSection() {
   const bridge2TipY = useTransform(stageSmooth, [0.455, 0.505], ['0%', '100%']);
   const bridge2TipOpacity = useTransform(stageSmooth, [0.455, 0.46, 0.5, 0.52], [0, 1, 1, 0]);
 
-  // Reverse Ending Line Animation: leaves Ring 3's 6 o'clock edge, drops to a clean T-junction with
-  // the rainbow bar at the bottom, then drains into the bar (so it never floats detached from anything).
+  // Join Ring 3's bottom edge to the bar.
   const exitLineScaleY = useTransform(stageSmooth, [0.9, 0.945], [0, 1]);
   const exitLineRetract = useTransform(stageSmooth, [0.958, 0.985], [1, 0]);
   const exitLineOpacity = useTransform(
@@ -707,7 +694,7 @@ export default function ContactSection() {
       onPointerMove={handleCardPointerMove}
       className="relative z-20 mx-auto flex w-full max-w-[560px] flex-col items-center justify-center px-4 py-8 text-center"
     >
-      {/* Concentric Google-Gradient Orbital Halo Framing the Hub */}
+
       <div
         className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[min(92vw,470px)] w-[min(92vw,470px)] -translate-x-1/2 -translate-y-1/2"
         aria-hidden="true"
@@ -766,7 +753,6 @@ export default function ContactSection() {
         </motion.svg>
       </div>
 
-      {/* Header Micro-Line Matching Circular Stage Aesthetic */}
       <div className="flex items-center justify-center gap-2.5 font-mono text-[10.5px] uppercase tracking-[0.22em] text-zinc-400">
         <Terminal className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
         <span>{PROFILE.handle}</span>
@@ -774,7 +760,6 @@ export default function ContactSection() {
         <span className="tabular-nums text-zinc-500">{localTime} IST</span>
       </div>
 
-      {/* Centered Google-Spectrum Ringed Command Bar */}
       <div className="relative mt-5 w-full max-w-[420px] rounded-full p-[1.5px] shadow-[0_18px_48px_rgba(0,0,0,0.7)]">
         <div
           className="google-gradient-bar pointer-events-none absolute inset-0 rounded-full opacity-75"
@@ -799,7 +784,7 @@ export default function ContactSection() {
         </div>
       </div>
 
-      {/* Understated Mode Switch */}
+
       <div
         className="mt-5 flex items-center justify-center gap-6"
         role="tablist"
@@ -944,12 +929,9 @@ export default function ContactSection() {
     </div>
   );
 
-  // =========================================================================
-  // BESPOKE 8-STATION ORBITAL CHRONOGRAPH ARENA (30° GRADIENT SECTOR)
-  // =========================================================================
+  // Eight-profile orbital dial.
   const orbitalArena = (
     <div className="relative z-20 mx-auto flex w-full max-w-[1060px] flex-col items-center justify-center px-2">
-      {/* Orbital Dial Arena */}
       <div
         className="relative flex items-center justify-center"
         style={{
@@ -957,7 +939,7 @@ export default function ContactSection() {
           height: arenaSizePx,
         }}
       >
-        {/* Coiling Entry Ring for Orbital Profiles (forms from Drop Line 2 at 12 o'clock) */}
+
         {!prefersReducedMotion ? (
           <svg
             viewBox="0 0 460 460"
@@ -977,7 +959,6 @@ export default function ContactSection() {
               transform="rotate(-90 230 230)"
               style={{ strokeDashoffset: orbitRingCoilOffset, opacity: orbitCoilOpacity }}
             />
-            {/* Unwinds into 6 o'clock where the exit line leaves */}
             <motion.circle
               cx="230"
               cy="230"
@@ -993,7 +974,7 @@ export default function ContactSection() {
           </svg>
         ) : null}
 
-        {/* Continuous Living Segmented Outer Chronograph Ring (scroll-reactive + ambient rotation) */}
+
         <motion.div
           style={
             prefersReducedMotion ? undefined : { rotate: wheelOuterRotate }
@@ -1042,7 +1023,6 @@ export default function ContactSection() {
           </motion.svg>
         </motion.div>
 
-        {/* Counter-Rotating Inner Fine Reticle Ring */}
         <motion.svg
           viewBox="0 0 460 460"
           animate={prefersReducedMotion ? undefined : { rotate: -360 }}
@@ -1061,7 +1041,6 @@ export default function ContactSection() {
           />
         </motion.svg>
 
-        {/* Sweeping 30-Degree Google-Gradient Radar Sector — Shortest-Path Rotation */}
         <motion.div
           style={{
             rotate: prefersReducedMotion ? -90 : spokeRotate,
@@ -1110,7 +1089,7 @@ export default function ContactSection() {
           </svg>
         </motion.div>
 
-        {/* 8 Orbiting Satellite Line-Art Logo Nodes */}
+
         {VERIFIED_LINKS.map((item, idx) => {
           const meta = PROFILE_META[item.label] ?? {
             subtitle: 'Verified profile',
@@ -1137,7 +1116,6 @@ export default function ContactSection() {
           );
         })}
 
-        {/* Desktop Center Core Focal Display Inside the Ring */}
         <div className="relative z-30 hidden h-[252px] w-[252px] flex-col items-center justify-center rounded-full border border-white/15 bg-[#07090E] p-6 text-center shadow-[0_24px_64px_rgba(0,0,0,0.9)] md:flex">
           <AnimatePresence mode="popLayout">
             <motion.div
@@ -1196,7 +1174,6 @@ export default function ContactSection() {
           </AnimatePresence>
         </div>
 
-        {/* Mobile Center Logo Hub (Compact inside 268px ring; text sits cleanly below) */}
         <div className="relative z-30 flex h-[96px] w-[96px] flex-col items-center justify-center rounded-full border border-white/15 bg-[#07090E] p-3 text-center shadow-2xl md:hidden">
           <motion.div
             key={`mob-${activeLink.label}`}
@@ -1214,7 +1191,6 @@ export default function ContactSection() {
         </div>
       </div>
 
-      {/* Mobile Active Profile Readout Panel */}
       <div className="mt-4 w-full max-w-[360px] rounded-2xl border border-white/12 bg-[#080A0F] p-4 text-center md:hidden">
         <div className="flex items-baseline justify-center gap-2">
           <h3 className="text-base font-bold text-white">{activeLink.label}</h3>
@@ -1241,17 +1217,11 @@ export default function ContactSection() {
       id="contact"
       className="relative overflow-x-clip bg-gradient-to-b from-[#06070B] via-[#06070B] to-[#050508]"
     >
-      {/* =====================================================================
-          1. UNIFIED ONE-PAGER FINALE CHOREOGRAPHY:
-             String -> Ring -> Card 1 (whoami) -> Orbital Verified Network
-         ===================================================================== */}
       {!prefersReducedMotion ? (
         <div ref={stageRef} className="relative h-[900svh]">
           <div className="sticky top-0 flex h-[100svh] flex-col items-center justify-center overflow-hidden px-4 sm:px-6">
-            {/* Custom "signal chart" backdrop behind every ring / card */}
             <ContactBackdrop progress={stageSmooth} />
 
-            {/* Incoming Vertical Timeline String feeding cleanly into 12 o'clock */}
             <motion.div
               style={{
                 height: leadStringHeight,
@@ -1270,7 +1240,6 @@ export default function ContactSection() {
               />
             </motion.div>
 
-            {/* GROUP 1: Ring 1 + OPEN CHANNEL — Slides UP together as Ring 1 clips off */}
             <motion.div
               style={{ y: ring1GroupY, opacity: ring1GroupOpacity }}
               className="pointer-events-none absolute inset-0 flex items-center justify-center will-change-transform"
@@ -1312,7 +1281,6 @@ export default function ContactSection() {
                     transform="rotate(-90 210 210)"
                     style={{ strokeDashoffset: coilOffset, opacity: coilRingOpacity }}
                   />
-                  {/* Unwinds back into 6 o'clock (starts there) where the bridge line departs */}
                   <motion.circle
                     cx="210"
                     cy="210"
@@ -1392,7 +1360,6 @@ export default function ContactSection() {
               </div>
             </motion.div>
 
-            {/* Kinetic Sideways Ribbons (Pure GPU CSS Keyframes) */}
             <motion.div
               style={{ opacity: ribbonsOpacity }}
               className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-20 overflow-hidden sm:gap-28"
@@ -1425,7 +1392,6 @@ export default function ContactSection() {
               </div>
             </motion.div>
 
-            {/* Connecting Bridge Line 1: Travels smoothly between Ring 1 (6 o'clock) and Ring 2 (12 o'clock) */}
             <motion.div
               style={{
                 top: bridge1Top,
@@ -1450,7 +1416,6 @@ export default function ContactSection() {
               />
             </motion.div>
 
-            {/* GROUP 2: Ring 2 + Card 1 ($ curl whoami) — Slides UP together (+78vh -> 0vh -> -78vh) */}
             <motion.div
               style={{ y: ring2GroupY, opacity: ring2GroupOpacity }}
               className={`absolute inset-x-4 z-20 flex items-center justify-center will-change-transform sm:inset-x-6 ${
@@ -1512,7 +1477,6 @@ export default function ContactSection() {
               {card1Content}
             </motion.div>
 
-            {/* Connecting Bridge Line 2: Travels smoothly between Ring 2 (6 o'clock) and Ring 3 (12 o'clock) */}
             <motion.div
               style={{
                 top: bridge2Top,
@@ -1537,7 +1501,6 @@ export default function ContactSection() {
               />
             </motion.div>
 
-            {/* GROUP 3: Ring 3 + 8-Station Orbital Chronograph Wheel — Slides UP together (+78vh -> 0vh -> -58vh) */}
             <motion.div
               style={{ y: ring3GroupY, opacity: ring3GroupOpacity }}
               className={`absolute inset-x-2 z-20 flex items-center justify-center will-change-transform sm:inset-x-6 ${
@@ -1549,7 +1512,6 @@ export default function ContactSection() {
               {orbitalArena}
             </motion.div>
 
-            {/* Reverse Ending Line Animation: Ring 3 dismantles -> Line drops down to bottom edge + rainbow bar */}
             <motion.div
               style={{
                 top: exitLineTop,

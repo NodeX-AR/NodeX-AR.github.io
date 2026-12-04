@@ -9,7 +9,7 @@ import {
 } from './fluidEngine';
 
 interface HeroTextFluidOverlayProps {
-  /** When true the render loop idles (used while the intro plays). */
+  /** Pause rendering during the intro. */
   paused?: boolean;
   textColRef: React.RefObject<HTMLDivElement | null>;
   cardRef: React.RefObject<HTMLDivElement | null>;
@@ -24,7 +24,7 @@ const TEXT_COMPOSITE_FRAGMENT = `
   ${VEL_CODEC}
 
   void main() {
-    // Sample card-wide Navier-Stokes field directly in card UVs
+    // Sample fluid in card coordinates.
     vec2 fluidUv = vec2(0.015 + uv.x * 0.97, 0.015 + uv.y * 0.97);
     vec2 vel = readVel(uVelocity, fluidUv);
     float len = length(vel);
@@ -33,7 +33,7 @@ const TEXT_COMPOSITE_FRAGMENT = `
     vec3 fColor = mix(vec3(1.0), vec3(velNorm.x, velNorm.y, 1.0), len);
     float invR = 1.0 - fColor.r;
 
-    // Crisp curling liquid ribbons without flooding the full viewport
+    // Keep liquid ribbons inside the card.
     float fluidSignal = max(invR, len * 0.42);
 
     float edgeRipple =
@@ -42,15 +42,14 @@ const TEXT_COMPOSITE_FRAGMENT = `
 
     float revealMask = smoothstep(0.096, 0.122, field);
 
-    // Restrict Google 4-color gradient multiply effect smoothly to the text column only
-    // so the portrait column remains untouched (1,1,1 = no-op in multiply blend)
+    // Apply the color only to text, not the portrait.
     float inX = smoothstep(uTextRect.x - 0.01, uTextRect.x + 0.01, uv.x) *
                 (1.0 - smoothstep(uTextRect.x + uTextRect.z - 0.01, uTextRect.x + uTextRect.z + 0.01, uv.x));
     float inY = smoothstep(uTextRect.y - 0.01, uTextRect.y + 0.01, uv.y) *
                 (1.0 - smoothstep(uTextRect.y + uTextRect.w - 0.01, uTextRect.y + uTextRect.w + 0.01, uv.y));
     float textZone = inX * inY;
 
-    // Google 4-color gradient (Blue, Red, Yellow, Green) mapped across fluid advection
+    // Map the four-color gradient across the fluid.
     vec3 colBlue = vec3(0.26, 0.52, 0.96);   // #4285F4
     vec3 colRed = vec3(0.92, 0.26, 0.21);    // #EA4335
     vec3 colYellow = vec3(0.98, 0.74, 0.02); // #FBBC05

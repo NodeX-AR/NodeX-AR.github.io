@@ -21,12 +21,12 @@ interface SearchPortalIntroProps {
 
 const TARGET_QUERY = 'Aswanth R';
 
-// Smooth ease-in-out curves (zero linear anywhere)
+// Shared animation curves.
 const EASE_IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
 const EASE_SILK: [number, number, number, number] = [0.45, 0, 0.55, 1];
 const EASE_PORTAL_DIVE: [number, number, number, number] = [0.72, 0, 0.28, 1];
 
-// Isolated typing component so per-letter state updates never re-render the 3D camera rig
+// Keep typing updates separate from the camera.
 const TypedQueryText = memo(function TypedQueryText({
   active,
   showCaret,
@@ -129,23 +129,17 @@ export default function SearchPortalIntro({
 
     const timers: number[] = [];
 
-    // 1. Four Google-colored dots appear and turn in a circle around center (0..520ms)
-    // 2. The turning colors morph seamlessly into the 4-color Google "G" at center (520..1240ms)
+    // Animate the logo, search bar, and camera in sequence.
     timers.push(window.setTimeout(() => setStage('logo-g-morph'), 520));
 
-    // 3. "G" slides left while "oogle" slides out from behind the G to the right (1240..1920ms)
     timers.push(window.setTimeout(() => setStage('logo-wordmark'), 1240));
 
-    // 4. Latest dark search bar with Google-color edge ring reveals below (1920ms)
     timers.push(window.setTimeout(() => setStage('bar-reveal'), 1920));
 
-    // 5. Camera eases smoothly toward left of the bar before typing (2500ms)
     timers.push(window.setTimeout(() => setStage('pre-type'), 2500));
 
-    // 6. Continuous ease-in-out glide rightward across "Aswanth R" while typing (3040ms)
     timers.push(window.setTimeout(() => setStage('typing'), 3040));
 
-    // 7. Camera pulls out slightly & tilts steeply (-36deg Y, +9deg X) into the plane (4340ms)
     timers.push(
       window.setTimeout(() => {
         tiltMeasuredRef.current = false;
@@ -167,7 +161,7 @@ export default function SearchPortalIntro({
     };
   }, [finishIntro, measureSearchIcon]);
 
-  // Trigger cursor glide deterministically AFTER the 3D camera tilt settles so coordinates are 100% exact
+  // Measure the icon after the camera settles.
   const handleCameraRigComplete = useCallback(() => {
     if (stage !== 'tilt-pan' || tiltMeasuredRef.current || completedRef.current) return;
     tiltMeasuredRef.current = true;
@@ -191,7 +185,7 @@ export default function SearchPortalIntro({
         }, 1240)
       );
 
-      // Trigger underlying portfolio reveal partway through the visible optical plunge
+      // Reveal the portfolio during the zoom.
       followUpTimersRef.current.push(
         window.setTimeout(() => {
           onZoomStart?.();
@@ -275,7 +269,7 @@ export default function SearchPortalIntro({
       };
     }
 
-    // Steep -36deg Y / +9deg X plane tilt making left recede and right search icon come close
+    // Tilt the camera toward the search icon.
     return {
       scale: 1.08,
       x: -138 * panScale,
@@ -303,7 +297,6 @@ export default function SearchPortalIntro({
       }}
       aria-label="Cinematic Google Search loading sequence"
     >
-      {/* Pure dark studio radial ambience matching portfolio theme */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
@@ -313,7 +306,6 @@ export default function SearchPortalIntro({
         aria-hidden="true"
       />
 
-      {/* Outer Portal Dive Wrapper — plunges deep directly into the magnifying glass lens */}
       <motion.div
         className="relative flex h-full w-full items-center justify-center px-4 will-change-transform"
         style={{
@@ -341,7 +333,6 @@ export default function SearchPortalIntro({
             : { duration: 0.3, ease: EASE_IN_OUT }
         }
       >
-        {/* Inner Cinema Camera Rig */}
         <motion.div
           className="relative flex w-full max-w-[660px] flex-col items-center"
           style={{
@@ -361,7 +352,6 @@ export default function SearchPortalIntro({
           }}
           onAnimationComplete={handleCameraRigComplete}
         >
-          {/* 1. Kinetic Emerald Dot -> Curved 4-Arc Outer Burst -> Center Multi-Disc Cluster -> Google Wordmark */}
           <motion.div
             className="relative mb-7 flex items-center justify-center"
             initial={{ y: 42 }}
@@ -372,9 +362,7 @@ export default function SearchPortalIntro({
               className="relative flex h-[74px] w-[220px] items-center justify-center sm:h-[92px] sm:w-[272px]"
               aria-label="Google"
             >
-              {/* Real Google Logo Animation: 4 Turning Dots -> 4-Color "G" -> "G" slides left + "oogle" slides out from behind */}
               <div className="relative h-full w-full">
-                {/* 1. Centered 4 Dots Turning in a Circle Around Center -> Morphing Into 4-Color "G" */}
                 <motion.div
                   className="pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2"
                   initial={{ x: 0, opacity: 1 }}
@@ -388,7 +376,6 @@ export default function SearchPortalIntro({
                     opacity: { duration: 0.24, delay: 0.14, ease: EASE_IN_OUT },
                   }}
                 >
-                  {/* Turning 4 Dots */}
                   <motion.div
                     className="relative h-[68px] w-[68px]"
                     initial={{ rotate: 0, scale: 0.7, opacity: 0 }}
@@ -416,7 +403,6 @@ export default function SearchPortalIntro({
                     ))}
                   </motion.div>
 
-                  {/* 4-Color Google "G" Forming From the Turning Dots */}
                   <motion.svg
                     viewBox="0 0 48 48"
                     className="absolute inset-0 h-[68px] w-[68px]"
@@ -453,7 +439,7 @@ export default function SearchPortalIntro({
                   </motion.svg>
                 </motion.div>
 
-                {/* 2. Official 272x92 Wordmark: Blue G Slides Left While "oogle" Slides Out From Behind G */}
+
                 <svg
                   viewBox="0 0 272 92"
                   shapeRendering="geometricPrecision"
@@ -465,7 +451,7 @@ export default function SearchPortalIntro({
                     </clipPath>
                   </defs>
 
-                  {/* Wordmark Blue G Sliding Left From Center */}
+
                   <motion.path
                     fill="#4285F4"
                     d="M35.29 41.41V32H67c.31 1.64.47 3.58.47 5.68 0 7.06-1.93 15.79-8.15 22.01-6.05 6.3-13.78 9.66-24.02 9.66C16.32 69.35.36 53.89.36 34.91S16.32.47 35.29.47c10.24 0 17.97 3.87 23.6 8.9l-6.63 6.63c-3.87-3.61-8.98-6.05-16.97-6.05-12.77 0-23.27 10.41-23.27 23.35s10.5 23.35 23.27 23.35c8.48 0 13.31-3.4 16.38-6.47 2.52-2.52 4.11-6.13 4.7-11.17H35.29z"
@@ -481,7 +467,7 @@ export default function SearchPortalIntro({
                     }}
                   />
 
-                  {/* "oogle" Masked Behind G, Sliding Smoothly Out to the Right */}
+
                   <g clipPath="url(#oogle-right-reveal)">
                     <motion.g
                       initial={{ x: -165, opacity: 0 }}
@@ -519,7 +505,6 @@ export default function SearchPortalIntro({
             </div>
           </motion.div>
 
-          {/* 2. Latest Google Search Bar UI + Flowing Google-Color Edge Ring */}
           <motion.div
             className="relative w-full"
             initial={{ opacity: 0, y: 18, scale: 0.96 }}
@@ -530,7 +515,6 @@ export default function SearchPortalIntro({
             }
             transition={{ duration: 0.58, ease: EASE_IN_OUT }}
           >
-            {/* Subtle outer edge glow */}
             <div
               className="pointer-events-none absolute -inset-[1.5px] rounded-full opacity-30 blur-[5px]"
               style={{
@@ -540,7 +524,6 @@ export default function SearchPortalIntro({
               aria-hidden="true"
             />
 
-            {/* 1.5px Flowing Google-Color Gradient Ring Border */}
             <div className="relative overflow-hidden rounded-full p-[1.5px] shadow-[0_14px_40px_rgba(0,0,0,0.5)]">
               <motion.div
                 className="pointer-events-none absolute left-1/2 top-1/2 h-[860px] w-[860px] -translate-x-1/2 -translate-y-1/2 rounded-full"
@@ -565,7 +548,6 @@ export default function SearchPortalIntro({
                   <Plus className="h-[19px] w-[19px]" strokeWidth={2} />
                 </span>
 
-                {/* Isolated Smooth Typing Component */}
                 <TypedQueryText active={typingActive} showCaret={showCaret} />
 
                 <div className="ml-2 flex items-center gap-1.5 shrink-0">
@@ -596,7 +578,7 @@ export default function SearchPortalIntro({
                     </svg>
                   </span>
 
-                  {/* Far-Right Corner Search / AI Mode Pill Button */}
+
                   <motion.button
                     type="button"
                     onClick={finishIntro}
@@ -629,7 +611,6 @@ export default function SearchPortalIntro({
                     />
 
                     <span className="relative z-10 flex h-full items-center gap-1.5 rounded-full bg-[#1E212B] px-3.5 transition-colors duration-200 hover:bg-[#272B38]">
-                      {/* Ref directly on the magnifying glass search icon so cursor & zoom target it dead-center */}
                       <svg
                         ref={searchIconRef}
                         viewBox="0 0 24 24"
@@ -666,7 +647,6 @@ export default function SearchPortalIntro({
               </div>
             </div>
 
-            {/* Classic Action Buttons Centered Below Search Bar */}
             <div className="mt-6 flex items-center justify-center gap-3">
               <span className="rounded-[6px] border border-white/10 bg-[#15171E] px-4 py-2 text-[13.5px] font-normal text-[#E8EAED]">
                 Google Search
@@ -679,7 +659,7 @@ export default function SearchPortalIntro({
         </motion.div>
       </motion.div>
 
-      {/* Smooth Vector-Crisp Optical Portal Ring Expanding From the Exact Magnifying Glass Lens */}
+
       {isZooming ? (
         <motion.div
           className="pointer-events-none fixed z-30 rounded-full"
@@ -697,7 +677,7 @@ export default function SearchPortalIntro({
         />
       ) : null}
 
-      {/* Animated Mouse Cursor Gliding Smoothly Straight Onto the Magnifying Glass Icon */}
+
       <AnimatePresence>
         {showCursor ? (
           <motion.div

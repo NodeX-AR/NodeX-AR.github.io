@@ -4,7 +4,7 @@ import Lenis from 'lenis';
 import SearchPortalIntro from './components/SearchPortalIntro';
 import { EASE_OUT_QUART, SCROLL_SPRING } from './lib/motionConfig';
 import HeroProjectsStage from './components/HeroProjectsStage';
-// Below-the-fold sections load in a separate chunk so the intro isn't competing with them
+// Load page sections after the intro.
 const AchievementsTimelineSection = lazy(() => import('./components/AchievementsTimelineSection'));
 const ContactSection = lazy(() => import('./components/ContactSection'));
 const ClosingProfileSection = lazy(() => import('./components/ClosingProfileSection'));
@@ -23,7 +23,7 @@ export default function App() {
       return;
     }
 
-    // Inertial (lerp) smoothing feels silkier than a fixed-duration curve and never "stops short".
+    // Smooth scroll with lerp.
     const lenis = new Lenis({
       lerp: 0.085,
       smoothWheel: true,
@@ -90,7 +90,7 @@ export default function App() {
     []
   );
 
-  // Hairline page-progress bar in the Google spectrum (appears once the intro is done)
+  // Show progress after the intro.
   const { scrollYProgress } = useScroll();
   const progressScale = useSpring(scrollYProgress, SCROLL_SPRING);
 

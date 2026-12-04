@@ -351,8 +351,7 @@ export const GITHUB_METRICS: HeroMetric[] = [
   },
 ];
 
-// Ordered cleanly for the 5-card symmetrical fanned arc:
-// Left-outer -> Left-inner -> CENTER TOP (Pytml) -> Right-inner -> Right-outer
+// Order: outer left, inner left, top, inner right, outer right.
 export const CASE_STUDIES: CaseStudy[] = [
   {
     id: 'ar-extensions',

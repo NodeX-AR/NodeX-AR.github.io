@@ -1,8 +1,4 @@
-/**
- * Shared motion tuning so the whole site moves with one consistent "feel".
- * - SCROLL_SPRING: heavily damped (no overshoot) spring used to smooth scroll-linked values.
- * - EASE_OUT_QUART / EASE_OUT_EXPO: used for programmatic scrolling (settle gently, never abruptly).
- */
+/** Shared scroll and easing settings. */
 export const SCROLL_SPRING = {
   stiffness: 140,
   damping: 27,

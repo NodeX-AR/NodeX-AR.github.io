@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
+        http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  
+  <!-- ========== MAIN HOMEPAGE ========== -->
+  <url>
+    <loc>https://a-r.is-a.dev/</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://a-r.is-a.dev/aswanth-r-nodex-ar.png</image:loc>
+      <image:title>Aswanth R - NodeX-AR</image:title>
+      <image:caption>Professional portrait of Aswanth R, Ethical Hacker and Python developer</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://a-r.is-a.dev/favicon-48x48.png</image:loc>
+      <image:title>NodeX-AR Favicon 48x48</image:title>
+    </image:image>
+  </url>
+  
+  <!-- ========== ABOUT PAGE ========== -->
+  <url>
+    <loc>https://a-r.is-a.dev/about</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+</urlset>
