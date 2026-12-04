@@ -9,6 +9,8 @@ import {
 } from './fluidEngine';
 
 interface HeroTextFluidOverlayProps {
+  /** When true the render loop idles (used while the intro plays). */
+  paused?: boolean;
   textColRef: React.RefObject<HTMLDivElement | null>;
   cardRef: React.RefObject<HTMLDivElement | null>;
 }
@@ -69,7 +71,10 @@ const TEXT_COMPOSITE_FRAGMENT = `
 export default function HeroTextFluidOverlay({
   textColRef,
   cardRef,
+  paused = false,
 }: HeroTextFluidOverlayProps) {
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
@@ -129,7 +134,7 @@ export default function HeroTextFluidOverlay({
     let lastSimTime = 0;
 
     const renderFrame = (now: number) => {
-      if (inView) {
+      if (!pausedRef.current && inView) {
         if (!prefersReducedMotion && now - lastSimTime >= 15) {
           lastSimTime = now;
           sim.step(now, cardW, cardH);

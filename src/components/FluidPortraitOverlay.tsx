@@ -9,6 +9,8 @@ import {
 } from './fluidEngine';
 
 interface FluidPortraitOverlayProps {
+  /** When true the render loop idles (used while the intro plays). */
+  paused?: boolean;
   overlaySrc: string;
   containerRef: React.RefObject<HTMLDivElement | null>;
   cardRef: React.RefObject<HTMLDivElement | null>;
@@ -66,7 +68,10 @@ export default function FluidPortraitOverlay({
   overlaySrc,
   containerRef,
   cardRef,
+  paused = false,
 }: FluidPortraitOverlayProps) {
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
@@ -160,7 +165,7 @@ export default function FluidPortraitOverlay({
     let lastSimTime = 0;
 
     const renderFrame = (now: number) => {
-      if (imageReady && inView) {
+      if (imageReady && !pausedRef.current && inView) {
         if (!prefersReducedMotion && now - lastSimTime >= 15) {
           lastSimTime = now;
           sim.step(now, cardW, cardH);

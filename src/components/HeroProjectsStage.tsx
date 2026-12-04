@@ -1076,14 +1076,14 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
                 className="pointer-events-none absolute inset-0 overflow-hidden bg-[#050507]"
                 aria-hidden="true"
               >
-                <HeroContourBackdrop cardRef={cardRef} />
+                <HeroContourBackdrop cardRef={cardRef} paused={!active} />
               </motion.div>
 
               <motion.div
                 style={{ opacity: copyOpacity }}
                 className="pointer-events-none absolute inset-0 z-20 overflow-hidden mix-blend-multiply"
               >
-                <HeroTextFluidOverlay textColRef={textColRef} cardRef={cardRef} />
+                <HeroTextFluidOverlay textColRef={textColRef} cardRef={cardRef} paused={!active} />
               </motion.div>
 
               <div className="relative z-10 flex h-full w-full flex-col md:flex-row">
@@ -1172,6 +1172,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
                           overlaySrc={PROFILE.portraitOverlaySrc}
                           containerRef={portraitBoxRef}
                           cardRef={cardRef}
+                          paused={!active}
                         />
 
                         <motion.div
