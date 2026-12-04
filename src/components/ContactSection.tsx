@@ -11,6 +11,7 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
+import { SCROLL_SPRING } from '../lib/motionConfig';
 import {
   ArrowUpRight,
   Copy,
@@ -488,11 +489,7 @@ export default function ContactSection() {
     offset: ['start end', 'end end'],
   });
 
-  const stageSmooth = useSpring(stageRaw, {
-    stiffness: 95,
-    damping: 26,
-    mass: 0.46,
-  });
+  const stageSmooth = useSpring(stageRaw, SCROLL_SPRING);
 
   // Track pointer-events phase + gentle auto-cycle across extended orbital scroll
   useMotionValueEvent(stageSmooth, 'change', (p) => {

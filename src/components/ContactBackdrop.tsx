@@ -1,7 +1,8 @@
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   motion,
   type MotionValue,
+  useMotionTemplate,
   useMotionValue,
   useSpring,
   useTransform,
@@ -33,25 +34,86 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
   const chartRotate = useTransform(progress, [0, 1], [-24, 66]);
   const chartScale = useTransform(progress, [0, 0.5, 1], [0.92, 1.04, 0.98]);
 
-  // Cursor-reactive light
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 70, damping: 18, mass: 0.6 });
-  const sy = useSpring(my, { stiffness: 70, damping: 18, mass: 0.6 });
+  // ---- Pointer interaction (all coordinates are relative to this backdrop) ----
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const coordRef = useRef<HTMLSpanElement | null>(null);
+  const [pings, setPings] = useState<Array<{ id: number; x: number; y: number; c: string }>>([]);
+
+  const px = useMotionValue(0);
+  const py = useMotionValue(0);
+  const spx = useSpring(px, { stiffness: 110, damping: 22, mass: 0.55 });
+  const spy = useSpring(py, { stiffness: 110, damping: 22, mass: 0.55 });
+  const nx = useMotionValue(0); // -1..1 across the stage
+  const ny = useMotionValue(0);
+  const snx = useSpring(nx, { stiffness: 55, damping: 20, mass: 0.9 });
+  const sny = useSpring(ny, { stiffness: 55, damping: 20, mass: 0.9 });
+
+  // Layered parallax: far layers drift opposite to the cursor, near layers follow it
+  const chartX = useTransform(snx, [-1, 1], [-26, 26]);
+  const chartY = useTransform(sny, [-1, 1], [-20, 20]);
+  const dotsX = useTransform(snx, [-1, 1], [16, -16]);
+  const dotsPY = useTransform(sny, [-1, 1], [10, -10]);
+  const auroraX = useTransform(snx, [-1, 1], [-48, 48]);
+  const auroraY = useTransform(sny, [-1, 1], [-34, 34]);
+  const lightX = useTransform(spx, (v) => v - 260);
+  const lightY = useTransform(spy, (v) => v - 260);
+  const revealMask = useMotionTemplate`radial-gradient(250px circle at ${spx}px ${spy}px, #000 0%, rgba(0,0,0,0.55) 42%, transparent 100%)`;
 
   useEffect(() => {
-    mx.set(window.innerWidth / 2 - 260);
-    my.set(window.innerHeight / 2 - 260);
-    const onMove = (e: PointerEvent) => {
-      mx.set(e.clientX - 260);
-      my.set(e.clientY - 260);
+    const root = rootRef.current;
+    if (!root) return;
+    const r0 = root.getBoundingClientRect();
+    px.set(r0.width / 2);
+    py.set(r0.height / 2);
+
+    let raf = 0;
+    let lx = 0;
+    let ly = 0;
+    const flush = () => {
+      raf = 0;
+      const r = root.getBoundingClientRect();
+      const x = lx - r.left;
+      const y = ly - r.top;
+      px.set(x);
+      py.set(y);
+      nx.set(Math.max(-1, Math.min(1, (x / r.width - 0.5) * 2)));
+      ny.set(Math.max(-1, Math.min(1, (y / r.height - 0.5) * 2)));
+      if (coordRef.current) {
+        const f = (n: number) => String(Math.max(0, Math.round(n))).padStart(4, '0');
+        coordRef.current.textContent = `X ${f(x)} · Y ${f(y)}`;
+      }
     };
+    const onMove = (e: PointerEvent) => {
+      lx = e.clientX;
+      ly = e.clientY;
+      if (!raf) raf = window.requestAnimationFrame(flush);
+    };
+
+    let pingId = 0;
+    const colors = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'];
+    const onDown = (e: PointerEvent) => {
+      const r = root.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      if (x < 0 || y < 0 || x > r.width || y > r.height) return;
+      const id = ++pingId;
+      const c = colors[id % colors.length];
+      setPings((prev) => [...prev.slice(-4), { id, x, y, c }]);
+      window.setTimeout(() => setPings((prev) => prev.filter((p) => p.id !== id)), 1700);
+    };
+
     window.addEventListener('pointermove', onMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onMove);
-  }, [mx, my]);
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [px, py, nx, ny]);
 
   return (
     <div
+      ref={rootRef}
       className="cbd-root pointer-events-none absolute inset-0 z-0 overflow-hidden"
       style={{ WebkitMaskImage: FADE_EDGES, maskImage: FADE_EDGES }}
       aria-hidden="true"
@@ -65,7 +127,8 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         }}
       />
 
-      {/* Drifting aurora (radial gradients, no blur filters) */}
+      {/* Drifting aurora (radial gradients, no blur filters) — follows the cursor slightly */}
+      <motion.div style={{ x: auroraX, y: auroraY }} className="absolute inset-0 will-change-transform">
       <div
         className="cbd-drift-a absolute -top-[18%] -left-[14%] h-[78%] w-[62%]"
         style={{
@@ -87,6 +150,7 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
             'radial-gradient(closest-side, rgba(52,168,83,0.10), transparent 100%)',
         }}
       />
+      </motion.div>
 
       {/* Parallax dot-matrix: fine field + sparse accent nodes, both radially masked */}
       <div
@@ -98,26 +162,46 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
             'radial-gradient(ellipse 62% 56% at 50% 50%, #000 0%, rgba(0,0,0,0.55) 45%, transparent 82%)',
         }}
       >
-        <motion.div
-          style={{
-            y: dotsY,
-            backgroundImage:
-              'radial-gradient(circle, rgba(255,255,255,0.20) 0.9px, transparent 1.3px)',
-            backgroundSize: '28px 28px',
-          }}
-          className="absolute -inset-x-0 -inset-y-[260px] will-change-transform"
-        />
-        <motion.div
-          style={{
-            y: dotsAccentY,
-            backgroundImage:
-              'radial-gradient(circle, rgba(66,133,244,0.55) 1.5px, transparent 2.4px)',
-            backgroundSize: '112px 112px',
-            backgroundPosition: '14px 14px',
-          }}
-          className="absolute -inset-x-0 -inset-y-[440px] will-change-transform"
-        />
+        <motion.div style={{ x: dotsX, y: dotsPY }} className="absolute inset-0 will-change-transform">
+          <motion.div
+            style={{
+              y: dotsY,
+              backgroundImage:
+                'radial-gradient(circle, rgba(255,255,255,0.20) 0.9px, transparent 1.3px)',
+              backgroundSize: '28px 28px',
+            }}
+            className="absolute -inset-x-6 -inset-y-[260px] will-change-transform"
+          />
+          <motion.div
+            style={{
+              y: dotsAccentY,
+              backgroundImage:
+                'radial-gradient(circle, rgba(66,133,244,0.55) 1.5px, transparent 2.4px)',
+              backgroundSize: '112px 112px',
+              backgroundPosition: '14px 14px',
+            }}
+            className="absolute -inset-x-6 -inset-y-[440px] will-change-transform"
+          />
+        </motion.div>
       </div>
+
+      {/* Cursor-revealed dot lattice: the grid lights up in a soft Google-blue halo around the pointer */}
+      <motion.div
+        className="absolute inset-0 hidden md:block"
+        style={{ WebkitMaskImage: revealMask, maskImage: revealMask }}
+      >
+        <motion.div style={{ x: dotsX, y: dotsPY }} className="absolute inset-0 will-change-transform">
+          <motion.div
+            style={{
+              y: dotsY,
+              backgroundImage:
+                'radial-gradient(circle, rgba(138,180,248,0.95) 1.25px, transparent 2px)',
+              backgroundSize: '28px 28px',
+            }}
+            className="absolute -inset-x-6 -inset-y-[260px] will-change-transform"
+          />
+        </motion.div>
+      </motion.div>
 
       {/* Radar pulses emanating from behind the rings */}
       <div className="absolute inset-0">
@@ -156,7 +240,7 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
 
       {/* Orbital graticule: degree ticks, orbits, tilted ellipse, satellites. Scroll rotates it. */}
       <motion.div
-        style={{ rotate: chartRotate, scale: chartScale }}
+        style={{ rotate: chartRotate, scale: chartScale, x: chartX, y: chartY }}
         className="absolute inset-0 m-auto will-change-transform"
         // size set inline so it centres via margin:auto
       >
@@ -268,8 +352,8 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
       {/* Cursor-reactive light */}
       <motion.div
         style={{
-          x: sx,
-          y: sy,
+          x: lightX,
+          y: lightY,
           background:
             'radial-gradient(circle, rgba(66,133,244,0.13), rgba(52,168,83,0.05) 48%, transparent 70%)',
         }}
@@ -293,10 +377,22 @@ function ContactBackdropImpl({ progress }: ContactBackdropProps) {
         <div className="absolute bottom-2 left-8 hidden font-mono text-[10px] uppercase tracking-[0.26em] text-zinc-600 sm:block">
           Signal ▮▮▮▮▯
         </div>
+        <div className="absolute bottom-2 left-1/2 hidden -translate-x-1/2 font-mono text-[10px] uppercase tracking-[0.26em] text-zinc-600 md:block">
+          <span ref={coordRef}>X 0000 · Y 0000</span>
+        </div>
         <div className="absolute right-8 bottom-2 hidden font-mono text-[10px] uppercase tracking-[0.26em] text-zinc-600 sm:block">
           NodeX-AR / 2026
         </div>
       </div>
+
+      {/* Click pings: a ripple in a Google colour wherever you press */}
+      {pings.map((p) => (
+        <span
+          key={p.id}
+          className="cbd-ping absolute rounded-full"
+          style={{ left: p.x, top: p.y, borderColor: p.c, boxShadow: `0 0 24px ${p.c}55` }}
+        />
+      ))}
 
       {/* Film grain */}
       <div

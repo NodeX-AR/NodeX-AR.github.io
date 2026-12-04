@@ -3,8 +3,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Mic, Plus } from 'lucide-react';
 
 type IntroStage =
-  | 'g-reveal'
-  | 'oogle-reveal'
+  | 'logo-dots'
+  | 'logo-g-morph'
+  | 'logo-wordmark'
   | 'bar-reveal'
   | 'pre-type'
   | 'typing'
@@ -73,287 +74,11 @@ const TypedQueryText = memo(function TypedQueryText({
   );
 });
 
-
-// ───────────────────────────────────────────────────────────────
-// Google logo build: a big dot cycles blue → green → yellow → red, bursts into
-// four thick strokes that swirl off screen and whip back in, then the letters
-// squash-and-stretch into place (G wobbles, the o's and g drop and bounce,
-// the l grows up, the e pops in).
-// Driven by ONE requestAnimationFrame clock that writes straight to SVG
-// attributes, so nothing re-renders while it plays.
-// ───────────────────────────────────────────────────────────────
-const WORDMARK_LETTERS = [
-  { key: 'G',  color: '#4285F4', cx: 34,    cy: 35,   d: "M35.29 41.41V32H67c.31 1.64.47 3.58.47 5.68 0 7.06-1.93 15.79-8.15 22.01-6.05 6.3-13.78 9.66-24.02 9.66C16.32 69.35.36 53.89.36 34.91S16.32.47 35.29.47c10.24 0 17.97 3.87 23.6 8.9l-6.63 6.63c-3.87-3.61-8.98-6.05-16.97-6.05-12.77 0-23.27 10.41-23.27 23.35s10.5 23.35 23.27 23.35c8.48 0 13.31-3.4 16.38-6.47 2.52-2.52 4.11-6.13 4.7-11.17H35.29z" },
-  { key: 'o1', color: '#EA4335', cx: 93.5,  cy: 47.2, d: "M115.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18C71.25 34.32 81.24 25 93.5 25s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44S80.99 39.2 80.99 47.18c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z" },
-  { key: 'o2', color: '#FBBC05', cx: 141.5, cy: 47.2, d: "M163.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18c0-12.85 9.99-22.18 22.25-22.18s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44s-12.51 5.46-12.51 13.44c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z" },
-  { key: 'g',  color: '#4285F4', cx: 189.4, cy: 57,   d: "M209.75 26.34v39.82c0 16.38-9.66 23.07-21.08 23.07-10.75 0-17.22-7.19-19.66-13.07l8.48-3.53c1.51 3.61 5.21 7.87 11.17 7.87 7.31 0 11.84-4.51 11.84-13v-3.19h-.34c-2.18 2.69-6.38 5.04-11.68 5.04-11.09 0-21.25-9.66-21.25-22.09 0-12.52 10.16-22.26 21.25-22.26 5.29 0 9.49 2.35 11.68 4.96h.34v-3.61h9.25zm-8.56 20.92c0-7.81-5.21-13.52-11.84-13.52-6.72 0-12.35 5.71-12.35 13.52 0 7.73 5.63 13.36 12.35 13.36 6.63 0 11.84-5.63 11.84-13.36z" },
-  { key: 'l',  color: '#34A853', cx: 220.2, cy: 35.5, d: "M225 3v65h-9.5V3h9.5z" },
-  { key: 'e',  color: '#EA4335', cx: 250,   cy: 47.2, d: "M262.02 54.48l7.56 5.04c-2.44 3.61-8.32 9.83-18.48 9.83-12.6 0-22.01-9.74-22.01-22.18 0-13.19 9.49-22.18 20.92-22.18 11.51 0 17.14 9.16 18.98 14.11l1.01 2.52-29.65 12.28c2.27 4.45 5.8 6.72 10.75 6.72 4.96 0 8.4-2.44 10.92-6.14zm-23.27-7.98l19.82-8.23c-1.09-2.77-4.37-4.7-8.23-4.7-4.95 0-11.84 4.37-11.59 12.93z" },
-] as const;
-
-const LOGO_CENTER = { x: 136, y: 46 };
-const DOT_RADIUS = 19;
-const STROKE_WIDTH = 26;
-const BURST_AT = 1.25;
-const G_BLUE = '#4285F4';
-const G_RED = '#EA4335';
-const G_YELLOW = '#FBBC05';
-const G_GREEN = '#34A853';
-
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const ioQuad = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-const outCubic = (t: number) => 1 - Math.pow(1 - t, 3);
-const outBack = (t: number) => {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-};
-const hexToRgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
-const mixToWhite = (hex: string, f: number) =>
-  `rgb(${hexToRgb(hex).map((v) => Math.round(v + (255 - v) * f)).join(',')})`;
-
-// One dot, four colours: each new colour grows out of the centre over the last
-const DOT_STEPS = [
-  { color: G_BLUE, at: 0.06, dur: 0.2, ease: outBack },
-  { color: G_GREEN, at: 0.3, dur: 0.14, ease: outCubic },
-  { color: G_YELLOW, at: 0.62, dur: 0.14, ease: outCubic },
-  { color: G_RED, at: 0.94, dur: 0.14, ease: outCubic },
-] as const;
-
-// Four strokes: swirl out from the dot, then whip back in from off screen
-const STROKE_DEFS = [
-  { color: G_BLUE, outAngle: -100, inAngle: -79, inTail: 'C150 -60 142 0 128 26' },
-  { color: G_RED, outAngle: 80, inAngle: 136, inTail: 'C20 150 40 56 92 54 L236 54' },
-  { color: G_YELLOW, outAngle: 190, inAngle: 185, inTail: 'C20 -12 122 40 108 132' },
-  { color: G_GREEN, outAngle: -20, inAngle: -15, inTail: 'C300 20 190 40 205 112' },
-] as const;
-
-// Letter squash & stretch (times in seconds, by = baseline the squash pivots on)
-type LetterMotion =
-  | { kind: 'pop'; s: number; A: number; f: number; lam: number; by: number; spin?: number }
-  | { kind: 'grow'; s: number; A: number; f: number; lam: number; by: number }
-  | { kind: 'drop'; s: number; drop: number; T: number; f: number; by: number };
-
-const LETTER_MOTION: LetterMotion[] = [
-  { kind: 'pop', s: 1.6, A: -0.45, f: 4.0, lam: 7.5, by: 69.4 }, // G
-  { kind: 'drop', s: 1.63, drop: 46, T: 0.22, f: 3.2, by: 69.4 }, // o (red)
-  { kind: 'drop', s: 1.67, drop: 78, T: 0.32, f: 3.0, by: 69.4 }, // o (yellow)
-  { kind: 'drop', s: 1.64, drop: 92, T: 0.34, f: 3.2, by: 69.4 }, // g
-  { kind: 'grow', s: 1.66, A: -0.65, f: 4.0, lam: 8, by: 68 }, // l
-  { kind: 'pop', s: 1.69, A: -0.35, f: 3.6, lam: 8, by: 69.4, spin: -25 }, // e
-];
-
-function letterTransform(i: number, t: number): string | null {
-  const P = LETTER_MOTION[i];
-  const L = WORDMARK_LETTERS[i];
-  const tau = t - P.s;
-  if (tau < 0) return null;
-  let sx = 1;
-  let sy = 1;
-  let dy = 0;
-  let rot = 0;
-  const env = outBack(clamp01(tau / 0.16));
-  if (tau < 1.6) {
-    if (P.kind === 'drop') {
-      const w = 2 * Math.PI * P.f;
-      if (tau < P.T) {
-        const p = tau / P.T;
-        dy = -P.drop * (1 - p * p);
-        sx = 0.55 + 0.55 * Math.pow(p, 6);
-        sy = 1 / sx;
-      } else {
-        const u = tau - P.T;
-        const k = Math.exp(-8 * u);
-        sx = 1 + 0.38 * k * Math.cos(w * u);
-        sy = 1 / sx;
-        dy = -7 * k * Math.abs(Math.sin(w * u));
-      }
-    } else {
-      const w = 2 * Math.PI * P.f;
-      const k = Math.exp(-P.lam * tau);
-      sx = 1 + P.A * k * Math.cos(w * tau);
-      sy = P.kind === 'grow' ? 1 : 1 / Math.pow(sx, 0.8);
-      if (P.kind === 'pop' && P.spin) rot = P.spin * k * Math.cos(w * tau);
-    }
-  }
-  return `translate(${L.cx} ${P.by + dy}) rotate(${rot}) scale(${sx * env} ${sy * env}) translate(${-L.cx} ${-P.by})`;
-}
-
-// Shows the slice [tail, head] of a path (0..1) as a round-capped stroke
-function showSegment(el: SVGPathElement | null, tail: number, head: number) {
-  if (!el) return;
-  const len = head - tail;
-  if (len <= 0.002 || tail >= 1) {
-    el.setAttribute('opacity', '0');
-    return;
-  }
-  el.setAttribute('opacity', '1');
-  el.setAttribute('stroke-dasharray', `${len} 3`);
-  el.setAttribute('stroke-dashoffset', String(-tail));
-}
-
-const GoogleDotsLogo = memo(function GoogleDotsLogo({ toWhite }: { toWhite: boolean }) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const dotRefs = useRef<(SVGCircleElement | null)[]>([]);
-  const letterRefs = useRef<(SVGGElement | null)[]>([]);
-  const letterPathRefs = useRef<(SVGPathElement | null)[]>([]);
-  const outRefs = useRef<(SVGPathElement | null)[]>([]);
-  const inRefs = useRef<(SVGPathElement | null)[]>([]);
-  const toWhiteRef = useRef(toWhite);
-  toWhiteRef.current = toWhite;
-
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return;
-
-    // Size the stroke paths to the viewport so they genuinely leave the screen
-    const pxPerUnit = Math.max(0.2, svg.getBoundingClientRect().width / 272);
-    const reach = (Math.hypot(window.innerWidth, window.innerHeight) / pxPerUnit) * 0.62 + 80;
-    const polar = (deg: number, dist: number) => [
-      LOGO_CENTER.x + Math.cos(deg) * dist,
-      LOGO_CENTER.y + Math.sin(deg) * dist,
-    ];
-    const strokeLens = STROKE_DEFS.map((s, i) => {
-      const a = (s.outAngle * Math.PI) / 180;
-      const q = polar(a + 0.35, reach * 0.42);
-      const e = polar(a + 0.75, reach);
-      const far = polar((s.inAngle * Math.PI) / 180, reach);
-      const outEl = outRefs.current[i];
-      const inEl = inRefs.current[i];
-      outEl?.setAttribute('d', `M${LOGO_CENTER.x} ${LOGO_CENTER.y} Q${q[0]} ${q[1]} ${e[0]} ${e[1]}`);
-      inEl?.setAttribute('d', `M${far[0]} ${far[1]} ${s.inTail}`);
-      const outTotal = Math.max(1, outEl?.getTotalLength() ?? 1);
-      const inTotal = Math.max(1, inEl?.getTotalLength() ?? 1);
-      return { out: 55 / outTotal, inn: 70 / inTotal };
-    });
-
-    const frame = (t: number, whiteP: number) => {
-      // dot
-      DOT_STEPS.forEach((d, i) => {
-        const p = clamp01((t - d.at) / d.dur);
-        dotRefs.current[i]?.setAttribute('r', String(t >= BURST_AT ? 0 : DOT_RADIUS * d.ease(p)));
-      });
-
-      // strokes
-      STROKE_DEFS.forEach((_, i) => {
-        const hOut = 1.15 * ioQuad(clamp01((t - BURST_AT) / 0.26));
-        if (t < BURST_AT) outRefs.current[i]?.setAttribute('opacity', '0');
-        else showSegment(outRefs.current[i], Math.max(0, hOut - Math.min(strokeLens[i].out, hOut)), hOut);
-
-        const hIn = ioQuad(clamp01((t - 1.5) / 0.24));
-        const lenIn = strokeLens[i].inn;
-        const r = clamp01((t - 1.74) / 0.1);
-        const tIn = hIn < 1 ? Math.max(0, hIn - lenIn) : 1 - lenIn + lenIn * r * r;
-        if (t < 1.5) inRefs.current[i]?.setAttribute('opacity', '0');
-        else showSegment(inRefs.current[i], tIn, hIn);
-      });
-
-      // letters
-      WORDMARK_LETTERS.forEach((l, i) => {
-        const g = letterRefs.current[i];
-        const tr = letterTransform(i, t);
-        if (!g) return;
-        if (!tr) {
-          g.setAttribute('opacity', '0');
-          return;
-        }
-        g.setAttribute('opacity', '1');
-        g.setAttribute('transform', tr);
-        letterPathRefs.current[i]?.setAttribute('fill', mixToWhite(l.color, whiteP));
-      });
-    };
-
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const t0 = performance.now();
-    let whiteStart: number | null = null;
-    let raf = 0;
-    const run = (now: number) => {
-      const t = reduceMotion ? 10 : (now - t0) / 1000;
-      if (toWhiteRef.current && whiteStart === null) whiteStart = t;
-      const whiteP =
-        whiteStart === null ? 0 : reduceMotion ? 1 : ioQuad(clamp01((t - whiteStart) / 0.6));
-      frame(t, whiteP);
-      if (!reduceMotion && (t < 2.6 || whiteP < 1) && t < 9) raf = requestAnimationFrame(run);
-    };
-    raf = requestAnimationFrame(run);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  return (
-    <svg
-      ref={svgRef}
-      viewBox="0 0 272 92"
-      shapeRendering="geometricPrecision"
-      className="h-full w-full"
-      style={{ overflow: 'visible' }}
-      role="img"
-      aria-label="Google"
-    >
-      {DOT_STEPS.map((d, i) => (
-        <circle
-          key={d.color}
-          ref={(el) => {
-            dotRefs.current[i] = el;
-          }}
-          cx={LOGO_CENTER.x}
-          cy={LOGO_CENTER.y}
-          r={0}
-          fill={d.color}
-        />
-      ))}
-
-      {WORDMARK_LETTERS.map((l, i) => (
-        <g
-          key={l.key}
-          opacity={0}
-          ref={(el) => {
-            letterRefs.current[i] = el;
-          }}
-        >
-          <path
-            d={l.d}
-            fill={l.color}
-            ref={(el) => {
-              letterPathRefs.current[i] = el;
-            }}
-          />
-        </g>
-      ))}
-
-      {STROKE_DEFS.map((s, i) => (
-        <g
-          key={s.color}
-          fill="none"
-          stroke={s.color}
-          strokeWidth={STROKE_WIDTH}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path
-            pathLength={1}
-            opacity={0}
-            ref={(el) => {
-              outRefs.current[i] = el;
-            }}
-          />
-          <path
-            pathLength={1}
-            opacity={0}
-            ref={(el) => {
-              inRefs.current[i] = el;
-            }}
-          />
-        </g>
-      ))}
-    </svg>
-  );
-});
-
 export default function SearchPortalIntro({
   onComplete,
   onZoomStart,
 }: SearchPortalIntroProps) {
-  const [stage, setStage] = useState<IntroStage>('g-reveal');
+  const [stage, setStage] = useState<IntroStage>('logo-dots');
   const [viewportWidth, setViewportWidth] = useState(
     typeof window !== 'undefined' ? window.innerWidth : 1280
   );
@@ -404,26 +129,28 @@ export default function SearchPortalIntro({
 
     const timers: number[] = [];
 
-    // 1. Dot cycles colours (0ms -> 1250ms), bursts into four strokes that fly off screen
-    //    and whip back (1250ms -> ~1800ms), then the letters squash-and-stretch in (~1600ms -> ~2500ms)
-    // 2. Marks the burst moment (1250ms)
-    timers.push(window.setTimeout(() => setStage('oogle-reveal'), 1250));
+    // 1. Four Google-colored dots appear and turn in a circle around center (0..520ms)
+    // 2. The turning colors morph seamlessly into the 4-color Google "G" at center (520..1240ms)
+    timers.push(window.setTimeout(() => setStage('logo-g-morph'), 520));
 
-    // 3. Wordmark settles to white, dark search bar with Google-colour ring reveals (2700ms)
-    timers.push(window.setTimeout(() => setStage('bar-reveal'), 2700));
+    // 3. "G" slides left while "oogle" slides out from behind the G to the right (1240..1920ms)
+    timers.push(window.setTimeout(() => setStage('logo-wordmark'), 1240));
 
-    // 4. Camera eases toward the left of the bar before typing (3330ms)
-    timers.push(window.setTimeout(() => setStage('pre-type'), 3330));
+    // 4. Latest dark search bar with Google-color edge ring reveals below (1920ms)
+    timers.push(window.setTimeout(() => setStage('bar-reveal'), 1920));
 
-    // 5. Glide rightward across the query while typing (3890ms)
-    timers.push(window.setTimeout(() => setStage('typing'), 3890));
+    // 5. Camera eases smoothly toward left of the bar before typing (2500ms)
+    timers.push(window.setTimeout(() => setStage('pre-type'), 2500));
 
-    // 6. Camera pulls out slightly & tilts steeply (-36deg Y, +9deg X) into the plane (5190ms)
+    // 6. Continuous ease-in-out glide rightward across "Aswanth R" while typing (3040ms)
+    timers.push(window.setTimeout(() => setStage('typing'), 3040));
+
+    // 7. Camera pulls out slightly & tilts steeply (-36deg Y, +9deg X) into the plane (4340ms)
     timers.push(
       window.setTimeout(() => {
         tiltMeasuredRef.current = false;
         setStage('tilt-pan');
-      }, 5190)
+      }, 4340)
     );
 
     const handleResize = () => {
@@ -460,21 +187,30 @@ export default function SearchPortalIntro({
       followUpTimersRef.current.push(
         window.setTimeout(() => {
           measureSearchIcon();
-          onZoomStart?.();
           setStage('zoom-portal');
         }, 1240)
+      );
+
+      // Trigger underlying portfolio reveal partway through the visible optical plunge
+      followUpTimersRef.current.push(
+        window.setTimeout(() => {
+          onZoomStart?.();
+        }, 1620)
       );
 
       followUpTimersRef.current.push(
         window.setTimeout(() => {
           finishIntro();
-        }, 2020)
+        }, 2180)
       );
     });
   }, [finishIntro, measureSearchIcon, onZoomStart, stage]);
 
+  const showWordmark = stage !== 'logo-dots' && stage !== 'logo-g-morph';
   const showBar =
-    stage !== 'g-reveal' && stage !== 'oogle-reveal';
+    stage !== 'logo-dots' &&
+    stage !== 'logo-g-morph' &&
+    stage !== 'logo-wordmark';
   const typingActive =
     stage === 'typing' ||
     stage === 'tilt-pan' ||
@@ -495,7 +231,12 @@ export default function SearchPortalIntro({
   const cameraRig = useMemo(() => {
     const panScale = Math.min(1, viewportWidth / 1200);
 
-    if (stage === 'g-reveal' || stage === 'oogle-reveal' || stage === 'bar-reveal') {
+    if (
+      stage === 'logo-dots' ||
+      stage === 'logo-g-morph' ||
+      stage === 'logo-wordmark' ||
+      stage === 'bar-reveal'
+    ) {
       return {
         scale: 1,
         x: 0,
@@ -552,48 +293,53 @@ export default function SearchPortalIntro({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 overflow-hidden bg-[#202124] text-[#E8EAED] select-none"
+      className="fixed inset-0 z-50 overflow-hidden bg-[#06070B] text-[#E8EAED] select-none"
       initial={{ opacity: 1 }}
       animate={{ opacity: isZooming ? 0 : 1 }}
       transition={{
         duration: isZooming ? 0.42 : 0.2,
-        delay: isZooming ? 0.16 : 0,
+        delay: isZooming ? 0.5 : 0,
         ease: EASE_IN_OUT,
       }}
       aria-label="Cinematic Google Search loading sequence"
     >
-      {/* Subtle studio vignette */}
+      {/* Pure dark studio radial ambience matching portfolio theme */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 44%, rgba(66, 133, 244, 0.05) 0%, rgba(32, 33, 36, 0) 64%)',
+            'radial-gradient(circle at 50% 45%, rgba(66, 133, 244, 0.08) 0%, rgba(6, 7, 11, 0) 62%)',
         }}
         aria-hidden="true"
       />
 
-      {/* Outer Portal Dive Wrapper (only applies perspective when 3D tilt starts so pre-tilt text/logo stay 100% vector crisp) */}
+      {/* Outer Portal Dive Wrapper — plunges deep directly into the magnifying glass lens */}
       <motion.div
-        className="relative flex h-full w-full items-center justify-center px-4"
+        className="relative flex h-full w-full items-center justify-center px-4 will-change-transform"
         style={{
           perspective: use3DPerspective ? '820px' : 'none',
+          perspectiveOrigin: `${lensCenter.x}px ${lensCenter.y}px`,
           transformOrigin: `${lensCenter.x}px ${lensCenter.y}px`,
         }}
         animate={
           isZooming
             ? {
-                scale: 6.5,
-                opacity: 0,
+                scale: [1, 2.4, 22],
+                opacity: [1, 1, 0],
               }
             : {
                 scale: 1,
                 opacity: 1,
               }
         }
-        transition={{
-          scale: { duration: 0.72, ease: EASE_PORTAL_DIVE },
-          opacity: { duration: 0.42, delay: 0.08, ease: EASE_IN_OUT },
-        }}
+        transition={
+          isZooming
+            ? {
+                scale: { duration: 0.9, times: [0, 0.38, 1], ease: EASE_PORTAL_DIVE },
+                opacity: { duration: 0.9, times: [0, 0.52, 1], ease: EASE_IN_OUT },
+              }
+            : { duration: 0.3, ease: EASE_IN_OUT }
+        }
       >
         {/* Inner Cinema Camera Rig */}
         <motion.div
@@ -615,15 +361,161 @@ export default function SearchPortalIntro({
           }}
           onAnimationComplete={handleCameraRigComplete}
         >
-          {/* 1. Google logo: dots spiral in, fly to their spots and bloom into letters */}
+          {/* 1. Kinetic Emerald Dot -> Curved 4-Arc Outer Burst -> Center Multi-Disc Cluster -> Google Wordmark */}
           <motion.div
-            className="relative mb-6 flex items-center justify-center"
-            initial={{ y: 38 }}
-            animate={{ y: showBar ? 0 : 38 }}
+            className="relative mb-7 flex items-center justify-center"
+            initial={{ y: 42 }}
+            animate={{ y: showBar ? 0 : 42 }}
             transition={{ duration: 0.62, ease: EASE_IN_OUT }}
           >
-            <div className="relative h-[68px] w-[201px] sm:h-[86px] sm:w-[254px]">
-              <GoogleDotsLogo toWhite={showBar} />
+            <div
+              className="relative flex h-[74px] w-[220px] items-center justify-center sm:h-[92px] sm:w-[272px]"
+              aria-label="Google"
+            >
+              {/* Real Google Logo Animation: 4 Turning Dots -> 4-Color "G" -> "G" slides left + "oogle" slides out from behind */}
+              <div className="relative h-full w-full">
+                {/* 1. Centered 4 Dots Turning in a Circle Around Center -> Morphing Into 4-Color "G" */}
+                <motion.div
+                  className="pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2"
+                  initial={{ x: 0, opacity: 1 }}
+                  animate={
+                    stage === 'logo-dots' || stage === 'logo-g-morph'
+                      ? { x: 0, opacity: 1 }
+                      : { x: '-102px', opacity: 0 }
+                  }
+                  transition={{
+                    x: { duration: 0.62, ease: EASE_IN_OUT },
+                    opacity: { duration: 0.24, delay: 0.14, ease: EASE_IN_OUT },
+                  }}
+                >
+                  {/* Turning 4 Dots */}
+                  <motion.div
+                    className="relative h-[68px] w-[68px]"
+                    initial={{ rotate: 0, scale: 0.7, opacity: 0 }}
+                    animate={
+                      stage === 'logo-dots'
+                        ? { rotate: [0, 220], scale: [0.7, 1.05, 1], opacity: [0, 1, 1] }
+                        : { rotate: 290, scale: 0.78, opacity: 0 }
+                    }
+                    transition={{ duration: 0.52, ease: EASE_IN_OUT }}
+                  >
+                    {[
+                      { x: 0, y: -24, color: '#4285F4' },
+                      { x: 24, y: 0, color: '#EA4335' },
+                      { x: 0, y: 24, color: '#FBBC05' },
+                      { x: -24, y: 0, color: '#34A853' },
+                    ].map((dot) => (
+                      <span
+                        key={dot.color}
+                        className="absolute left-1/2 top-1/2 h-[14px] w-[14px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+                        style={{
+                          backgroundColor: dot.color,
+                          transform: `translate(calc(-50% + ${dot.x}px), calc(-50% + ${dot.y}px))`,
+                        }}
+                      />
+                    ))}
+                  </motion.div>
+
+                  {/* 4-Color Google "G" Forming From the Turning Dots */}
+                  <motion.svg
+                    viewBox="0 0 48 48"
+                    className="absolute inset-0 h-[68px] w-[68px]"
+                    initial={{ rotate: -140, scale: 0.55, opacity: 0 }}
+                    animate={
+                      stage === 'logo-g-morph'
+                        ? { rotate: 0, scale: [0.55, 1.05, 1], opacity: 1 }
+                        : stage === 'logo-dots'
+                          ? { rotate: -140, scale: 0.55, opacity: 0 }
+                          : { rotate: 0, scale: 1, opacity: 0 }
+                    }
+                    transition={{
+                      rotate: { duration: 0.6, ease: EASE_IN_OUT },
+                      scale: { duration: 0.6, ease: EASE_IN_OUT },
+                      opacity: { duration: 0.28, ease: EASE_IN_OUT },
+                    }}
+                  >
+                    <path
+                      fill="#EA4335"
+                      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                    />
+                    <path
+                      fill="#4285F4"
+                      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                    />
+                  </motion.svg>
+                </motion.div>
+
+                {/* 2. Official 272x92 Wordmark: Blue G Slides Left While "oogle" Slides Out From Behind G */}
+                <svg
+                  viewBox="0 0 272 92"
+                  shapeRendering="geometricPrecision"
+                  className="h-full w-full overflow-visible"
+                >
+                  <defs>
+                    <clipPath id="oogle-right-reveal">
+                      <rect x="68" y="-10" width="215" height="112" />
+                    </clipPath>
+                  </defs>
+
+                  {/* Wordmark Blue G Sliding Left From Center */}
+                  <motion.path
+                    fill="#4285F4"
+                    d="M35.29 41.41V32H67c.31 1.64.47 3.58.47 5.68 0 7.06-1.93 15.79-8.15 22.01-6.05 6.3-13.78 9.66-24.02 9.66C16.32 69.35.36 53.89.36 34.91S16.32.47 35.29.47c10.24 0 17.97 3.87 23.6 8.9l-6.63 6.63c-3.87-3.61-8.98-6.05-16.97-6.05-12.77 0-23.27 10.41-23.27 23.35s10.5 23.35 23.27 23.35c8.48 0 13.31-3.4 16.38-6.47 2.52-2.52 4.11-6.13 4.7-11.17H35.29z"
+                    initial={{ x: 102, opacity: 0 }}
+                    animate={
+                      showWordmark
+                        ? { x: 0, opacity: 1 }
+                        : { x: 102, opacity: 0 }
+                    }
+                    transition={{
+                      x: { duration: 0.62, ease: EASE_IN_OUT },
+                      opacity: { duration: 0.25, ease: EASE_IN_OUT },
+                    }}
+                  />
+
+                  {/* "oogle" Masked Behind G, Sliding Smoothly Out to the Right */}
+                  <g clipPath="url(#oogle-right-reveal)">
+                    <motion.g
+                      initial={{ x: -165, opacity: 0 }}
+                      animate={
+                        showWordmark
+                          ? { x: 0, opacity: 1 }
+                          : { x: -165, opacity: 0 }
+                      }
+                      transition={{
+                        x: { duration: 0.64, delay: 0.04, ease: EASE_IN_OUT },
+                        opacity: { duration: 0.22, delay: 0.06, ease: EASE_IN_OUT },
+                      }}
+                    >
+                      <path
+                        fill="#EA4335"
+                        d="M115.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18C71.25 34.32 81.24 25 93.5 25s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44S80.99 39.2 80.99 47.18c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M163.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18c0-12.85 9.99-22.18 22.25-22.18s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44s-12.51 5.46-12.51 13.44c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"
+                      />
+                      <path
+                        fill="#4285F4"
+                        d="M209.75 26.34v39.82c0 16.38-9.66 23.07-21.08 23.07-10.75 0-17.22-7.19-19.66-13.07l8.48-3.53c1.51 3.61 5.21 7.87 11.17 7.87 7.31 0 11.84-4.51 11.84-13v-3.19h-.34c-2.18 2.69-6.38 5.04-11.68 5.04-11.09 0-21.25-9.66-21.25-22.09 0-12.52 10.16-22.26 21.25-22.26 5.29 0 9.49 2.35 11.68 4.96h.34v-3.61h9.25zm-8.56 20.92c0-7.81-5.21-13.52-11.84-13.52-6.72 0-12.35 5.71-12.35 13.52 0 7.73 5.63 13.36 12.35 13.36 6.63 0 11.84-5.63 11.84-13.36z"
+                      />
+                      <path fill="#34A853" d="M225 3v65h-9.5V3h9.5z" />
+                      <path
+                        fill="#EA4335"
+                        d="M262.02 54.48l7.56 5.04c-2.44 3.61-8.32 9.83-18.48 9.83-12.6 0-22.01-9.74-22.01-22.18 0-13.19 9.49-22.18 20.92-22.18 11.51 0 17.14 9.16 18.98 14.11l1.01 2.52-29.65 12.28c2.27 4.45 5.8 6.72 10.75 6.72 4.96 0 8.4-2.44 10.92-6.14zm-23.27-7.98l19.82-8.23c-1.09-2.77-4.37-4.7-8.23-4.7-4.95 0-11.84 4.37-11.59 12.93z"
+                      />
+                    </motion.g>
+                  </g>
+                </svg>
+              </div>
             </div>
           </motion.div>
 
@@ -665,7 +557,7 @@ export default function SearchPortalIntro({
                 aria-hidden="true"
               />
 
-              <div className="relative flex h-[52px] w-full items-center rounded-full bg-[#2C2D31] pl-4 pr-2">
+              <div className="relative flex h-[52px] w-full items-center rounded-full bg-[#14161D] pl-4 pr-2">
                 <span
                   className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#C4C7C5]"
                   aria-hidden="true"
@@ -736,7 +628,7 @@ export default function SearchPortalIntro({
                       aria-hidden="true"
                     />
 
-                    <span className="relative z-10 flex h-full items-center gap-1.5 rounded-full bg-[#383A40] px-3.5 transition-colors duration-200 hover:bg-[#41444B]">
+                    <span className="relative z-10 flex h-full items-center gap-1.5 rounded-full bg-[#1E212B] px-3.5 transition-colors duration-200 hover:bg-[#272B38]">
                       {/* Ref directly on the magnifying glass search icon so cursor & zoom target it dead-center */}
                       <svg
                         ref={searchIconRef}
@@ -776,10 +668,10 @@ export default function SearchPortalIntro({
 
             {/* Classic Action Buttons Centered Below Search Bar */}
             <div className="mt-6 flex items-center justify-center gap-3">
-              <span className="rounded-[6px] bg-[#303134] px-4 py-2 text-[13.5px] font-normal text-[#E8EAED]">
+              <span className="rounded-[6px] border border-white/10 bg-[#15171E] px-4 py-2 text-[13.5px] font-normal text-[#E8EAED]">
                 Google Search
               </span>
-              <span className="rounded-[6px] bg-[#303134] px-4 py-2 text-[13.5px] font-normal text-[#E8EAED]">
+              <span className="rounded-[6px] border border-white/10 bg-[#15171E] px-4 py-2 text-[13.5px] font-normal text-[#E8EAED]">
                 I&apos;m Feeling Lucky
               </span>
             </div>

@@ -8,156 +8,78 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
+import { SCROLL_SPRING } from '../lib/motionConfig';
 import { PROFILE } from '../data/portfolioData';
+import {
+  SIGNATURE_OUTLINE_D,
+  SIGNATURE_PEN_STROKES,
+  SIGNATURE_VIEWBOX,
+  SIGNATURE_ASPECT,
+} from '../data/signatureData';
 import FluidPortraitOverlay from './FluidPortraitOverlay';
 import HeroContourBackdrop from './HeroContourBackdrop';
 import HeroTextFluidOverlay from './HeroTextFluidOverlay';
 import { Magnetic } from './MagneticCursor';
 
 const PHILOSOPHY_QUOTE =
-  'Most of what lasts in this world was never built for applause. It was shaped in quiet rooms, late at night, by someone who cared too much to leave a flaw untouched—pouring a piece of their brief life into something strangers might only glance at, hoping one day someone feels the care left behind.';
+  "Somewhere tonight, someone is staring at a red error at 2 a.m., convinced everyone else just gets it. They don't. Every engineer you admire has felt like a fraud, shipped something they were ashamed of, and broken production at least once. The difference was never talent. They stayed one more hour. So be patient with the beginner you still are \u2014 the bug breaking you tonight is the story you'll tell someone else one day, to keep them going.";
 
-const SIGNATURE_STROKES = [
-  {
-    id: 'a-stem',
-    d: 'M 44 162 C 42 188, 56 196, 86 172 C 138 128, 184 74, 224 14 C 206 84, 192 150, 184 226',
-    w: 9.5,
-    start: 0.03,
-    end: 0.21,
-  },
-  {
-    id: 'a-loop',
-    d: 'M 28 128 C 24 66, 88 48, 140 76 C 170 94, 182 146, 184 214',
-    w: 8.5,
-    start: 0.19,
-    end: 0.34,
-  },
-  {
-    id: 'body',
-    d: 'M 186 204 C 198 182, 206 164, 212 166 C 216 168, 214 202, 222 202 C 230 202, 238 168, 246 168 C 252 168, 250 198, 258 198 C 266 198, 272 154, 276 150 C 278 170, 276 196, 286 196 C 306 196, 330 116, 342 46 C 334 108, 324 174, 324 198 C 336 198, 368 144, 392 60 C 378 112, 362 170, 354 196 C 366 170, 382 144, 392 146 C 398 148, 392 188, 398 196 C 402 200, 408 198, 412 194',
-    w: 8.2,
-    start: 0.32,
-    end: 0.54,
-  },
-  {
-    id: 't-bar',
-    d: 'M 260 114 C 296 96, 334 96, 364 116',
-    w: 8,
-    start: 0.51,
-    end: 0.6,
-  },
-  {
-    id: 'mid-dot',
-    d: 'M 424 198 L 424.5 198.5',
-    w: 12,
-    start: 0.59,
-    end: 0.62,
-  },
-  {
-    id: 'r-loop',
-    d: 'M 476 152 C 428 102, 434 38, 472 22 C 520 6, 588 32, 584 90 C 580 128, 522 142, 488 138 C 490 108, 492 84, 494 84 C 484 134, 470 184, 462 224',
-    w: 9,
-    start: 0.61,
-    end: 0.75,
-  },
-  {
-    id: 'r-leg',
-    d: 'M 478 148 C 504 152, 506 160, 496 168 C 514 198, 534 228, 558 236',
-    w: 8.5,
-    start: 0.73,
-    end: 0.82,
-  },
-  {
-    id: 'end-dot',
-    d: 'M 582 212 L 580 222',
-    w: 9,
-    start: 0.8,
-    end: 0.85,
-  },
-  {
-    id: 'underline',
-    d: 'M 12 268 C 176 244, 384 242, 584 264 L 526 256',
-    w: 8,
-    start: 0.84,
-    end: 0.99,
-  },
-] as const;
-
-interface SignatureStrokePairProps {
+interface PenStrokeProps {
   d: string;
-  strokeWidth: number;
   start: number;
   end: number;
   drawProgress: MotionValue<number>;
-  prefersReducedMotion: boolean | null;
+  mode: 'mask' | 'tip';
 }
 
-function GradientStrokePath({
-  d,
-  strokeWidth,
-  start,
-  end,
-  drawProgress,
-  prefersReducedMotion,
-}: SignatureStrokePairProps) {
-  const offset = useTransform(drawProgress, [start, end], [1, 0]);
-  const tipOffset = useTransform(drawProgress, [start, end], [1, 0.045]);
+/**
+ * One pen stroke of the real signature. In `mask` mode it is a fat white stroke inside the
+ * reveal mask (so the true outline only appears where the pen has been); in `tip` mode it is a
+ * short bright dash riding the pen position.
+ */
+// A hand never moves at constant speed: each stroke eases out of the pen-down, runs quick in the
+// middle and settles into the lift. Blended with linear so it never feels like it stalls.
+const penEase = (t: number) => {
+  const s = t * t * t * (t * (t * 6 - 15) + 10);
+  return 0.62 * s + 0.38 * t;
+};
+
+function PenStroke({ d, start, end, drawProgress, mode }: PenStrokeProps) {
+  const offset = useTransform(drawProgress, [start, end], [1, 0], { ease: penEase });
+  const tipOffset = useTransform(drawProgress, [start, end], [1, 0.03], { ease: penEase });
+  // round caps would paint a dot at every not-yet-started stroke, so hide each until the pen arrives
+  const maskOpacity = useTransform(drawProgress, [start, start + 0.0006], [0, 1]);
   const tipOpacity = useTransform(
     drawProgress,
-    [start, start + 0.015, end - 0.015, end + 0.01],
+    [start, start + 0.008, end - 0.004, end + 0.01],
     [0, 1, 1, 0]
   );
 
-  return (
-    <>
+  if (mode === 'mask') {
+    return (
       <motion.path
         d={d}
-        stroke="url(#sig-sweeping-grad)"
-        strokeWidth={strokeWidth}
+        stroke="#fff"
+        strokeWidth={11.5}
         strokeLinecap="round"
         strokeLinejoin="round"
         pathLength={1}
         strokeDasharray="1 1"
-        style={prefersReducedMotion ? { strokeDashoffset: 0 } : { strokeDashoffset: offset }}
+        style={{ strokeDashoffset: offset, opacity: maskOpacity }}
       />
-      {!prefersReducedMotion ? (
-        <motion.path
-          d={d}
-          stroke="#FFFFFF"
-          strokeWidth={strokeWidth * 1.15}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pathLength={1}
-          strokeDasharray="0.045 1"
-          style={{
-            strokeDashoffset: tipOffset,
-            opacity: tipOpacity,
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
+    );
+  }
 
-function WhiteStrokePath({
-  d,
-  strokeWidth,
-  start,
-  end,
-  drawProgress,
-  prefersReducedMotion,
-}: SignatureStrokePairProps) {
-  const offset = useTransform(drawProgress, [start, end], [1, 0]);
   return (
     <motion.path
       d={d}
-      stroke="#F4F4F6"
-      strokeWidth={strokeWidth}
+      stroke="#FFFFFF"
+      strokeWidth={4.2}
       strokeLinecap="round"
       strokeLinejoin="round"
       pathLength={1}
-      strokeDasharray="1 1"
-      style={prefersReducedMotion ? { strokeDashoffset: 0 } : { strokeDashoffset: offset }}
+      strokeDasharray="0.03 1"
+      style={{ strokeDashoffset: tipOffset, opacity: tipOpacity }}
     />
   );
 }
@@ -168,55 +90,49 @@ interface AnimatedSignatureProps {
   prefersReducedMotion: boolean | null;
 }
 
-function AnimatedSignatureSvg({
+export function AnimatedSignatureSvg({
   drawProgress,
   settleProgress,
   prefersReducedMotion,
 }: AnimatedSignatureProps) {
-  // Smooth gradient sweep that travels across the signature right alongside the writing tip
-  const gradX1 = useTransform(drawProgress, [0, 1], [-120, 140]);
-  const gradX2 = useTransform(drawProgress, [0, 1], [320, 680]);
+  // Gradient sweep travelling across the signature alongside the pen
+  const gradX1 = useTransform(drawProgress, [0, 1], [-110, 120]);
+  const gradX2 = useTransform(drawProgress, [0, 1], [250, 600]);
 
-  // While drawing in center screen: radiant moving gradient; once settled at bottom: pure crisp white
+  // Drawing: radiant moving gradient; once settled at the bottom: crisp white
   const gradientLayerOpacity = useTransform(settleProgress, [0, 0.85], [1, 0]);
   const whiteLayerOpacity = useTransform(settleProgress, [0.08, 0.95], [0, 1]);
+  // Guarantees every hair-thin tail is fully inked when the pen lifts
+  const fullReveal = useTransform(drawProgress, [0.965, 1], [0, 1]);
 
   if (prefersReducedMotion) {
     return (
       <svg
-        viewBox="0 0 600 280"
+        viewBox={SIGNATURE_VIEWBOX}
         className="h-full w-full overflow-visible"
-        fill="none"
+        role="img"
         aria-label="Signature of Aswanth R"
       >
-        {SIGNATURE_STROKES.map((s) => (
-          <path
-            key={s.id}
-            d={s.d}
-            stroke="#F4F4F6"
-            strokeWidth={s.w}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ))}
+        <path d={SIGNATURE_OUTLINE_D} fill="#F4F4F6" fillRule="evenodd" />
       </svg>
     );
   }
 
   return (
     <svg
-      viewBox="0 0 600 280"
+      viewBox={SIGNATURE_VIEWBOX}
       className="h-full w-full overflow-visible"
       fill="none"
+      role="img"
       aria-label="Signature of Aswanth R"
     >
       <defs>
         <motion.linearGradient
           id="sig-sweeping-grad"
           x1={gradX1}
-          y1="40"
+          y1="10"
           x2={gradX2}
-          y2="250"
+          y2="210"
           gradientUnits="userSpaceOnUse"
         >
           <stop offset="0%" stopColor="#4285F4" />
@@ -224,36 +140,65 @@ function AnimatedSignatureSvg({
           <stop offset="0.68" stopColor="#FBBC05" />
           <stop offset="100%" stopColor="#34A853" />
         </motion.linearGradient>
+
+        {/* The pen: only the parts of the real signature it has already passed are visible */}
+        <mask
+          id="sig-pen-mask"
+          maskUnits="userSpaceOnUse"
+          x="-20"
+          y="-20"
+          width="512"
+          height="260"
+        >
+          {SIGNATURE_PEN_STROKES.map((st, i) => (
+            <PenStroke
+              key={`m-${i}`}
+              d={st.d}
+              start={st.start}
+              end={st.end}
+              drawProgress={drawProgress}
+              mode="mask"
+            />
+          ))}
+          <motion.rect
+            x="-20"
+            y="-20"
+            width="512"
+            height="260"
+            fill="#fff"
+            style={{ opacity: fullReveal }}
+          />
+        </mask>
       </defs>
 
-      {/* Active Drawing Gradient + Incandescent Tip Layer */}
+      {/* Drawing layer: real signature in the sweeping Google gradient + incandescent pen tip */}
       <motion.g style={{ opacity: gradientLayerOpacity }}>
-        {SIGNATURE_STROKES.map((s) => (
-          <GradientStrokePath
-            key={`grad-${s.id}`}
-            d={s.d}
-            strokeWidth={s.w}
-            start={s.start}
-            end={s.end}
+        <path
+          d={SIGNATURE_OUTLINE_D}
+          fill="url(#sig-sweeping-grad)"
+          fillRule="evenodd"
+          mask="url(#sig-pen-mask)"
+        />
+        {SIGNATURE_PEN_STROKES.map((st, i) => (
+          <PenStroke
+            key={`t-${i}`}
+            d={st.d}
+            start={st.start}
+            end={st.end}
             drawProgress={drawProgress}
-            prefersReducedMotion={prefersReducedMotion}
+            mode="tip"
           />
         ))}
       </motion.g>
 
-      {/* Final Pure White Ink Layer (fades in smoothly as signature docks to the bottom left) */}
+      {/* Final pure white ink (fades in as the signature docks into its resting slot) */}
       <motion.g style={{ opacity: whiteLayerOpacity }}>
-        {SIGNATURE_STROKES.map((s) => (
-          <WhiteStrokePath
-            key={`white-${s.id}`}
-            d={s.d}
-            strokeWidth={s.w}
-            start={s.start}
-            end={s.end}
-            drawProgress={drawProgress}
-            prefersReducedMotion={prefersReducedMotion}
-          />
-        ))}
+        <path
+          d={SIGNATURE_OUTLINE_D}
+          fill="#F4F4F6"
+          fillRule="evenodd"
+          mask="url(#sig-pen-mask)"
+        />
       </motion.g>
     </svg>
   );
@@ -326,11 +271,7 @@ export default function ClosingProfileSection() {
     offset: ['start end', 'end end'],
   });
 
-  const stageSmooth = useSpring(stageRaw, {
-    stiffness: 105,
-    damping: 26,
-    mass: 0.44,
-  });
+  const stageSmooth = useSpring(stageRaw, SCROLL_SPRING);
 
   useMotionValueEvent(stageSmooth, 'change', (v) => {
     const nextInteractive = v >= 0.65;
@@ -419,7 +360,7 @@ export default function ClosingProfileSection() {
               {/* Target resting box where the animated signature lands cleanly in pure white */}
               <div
                 ref={sigSlotRef}
-                className="mt-1.5 h-[46px] w-[106px] sm:mt-2 sm:h-[60px] sm:w-[136px]"
+                className="mt-1.5 h-[49px] w-[106px] sm:mt-2 sm:h-[63px] sm:w-[136px]"
               >
                 {prefersReducedMotion ? (
                   <AnimatedSignatureSvg
@@ -563,7 +504,7 @@ export default function ClosingProfileSection() {
           <motion.div
             style={{
               width: sigTarget.baseW,
-              height: Math.round(sigTarget.baseW * (280 / 600)),
+              height: Math.round(sigTarget.baseW * SIGNATURE_ASPECT),
               opacity: sigOpacity,
               x: sigX,
               y: sigY,

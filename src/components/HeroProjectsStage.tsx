@@ -13,6 +13,7 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
+import { SCROLL_SPRING } from '../lib/motionConfig';
 import { ArrowUpRight } from 'lucide-react';
 import { CASE_STUDIES, CaseStudy, PROFILE } from '../data/portfolioData';
 import FluidPortraitOverlay from './FluidPortraitOverlay';
@@ -670,11 +671,7 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
     offset: ['start start', 'end end'],
   });
 
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 150,
-    damping: 26,
-    mass: 0.38,
-  });
+  const smoothProgress = useSpring(scrollYProgress, SCROLL_SPRING);
 
   // Scroll-synced convergence bridge from last project card -> Achievements Ring
   const { scrollYProgress: bridgeRaw } = useScroll({
@@ -683,7 +680,6 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
   });
   const bridgeHorizonScaleX = useTransform(bridgeRaw, [0.1, 0.55], [0.9, 0.04]);
   const bridgeHorizonOpacity = useTransform(bridgeRaw, [0.05, 0.3, 0.65], [0, 0.9, 0]);
-  const bridgeBeamScaleY = useTransform(bridgeRaw, [0.18, 0.62], [0, 1]);
   const bridgeDotOpacity = useTransform(bridgeRaw, [0.18, 0.35, 0.72], [0, 1, 0.85]);
 
   // --------------------------------------------------------------------------
@@ -1299,11 +1295,9 @@ export default function HeroProjectsStage({ revealed }: HeroProjectsStageProps) 
           className="-mt-1.5 h-3 w-3 rounded-full bg-white shadow-[0_0_20px_5px_rgba(66,133,244,0.85)]"
         />
 
-        {/* Vertical Google-gradient beam descending straight into Timeline Ring */}
-        <motion.div
-          style={{ scaleY: bridgeBeamScaleY }}
-          className="h-full w-[2px] origin-top bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)] will-change-transform"
-        />
+        {/* Vertical Google-gradient beam: always runs the full way to the section seam, where the
+            Timeline's incoming conduit continues it to the ring (no gap, no independent draw-in). */}
+        <div className="h-full w-[2px] bg-[linear-gradient(180deg,#4285F4,#EA4335,#FBBC05,#34A853)]" />
       </div>
     </div>
   );

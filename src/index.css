@@ -158,3 +158,18 @@
     animation: none;
   }
 }
+
+@keyframes cbd-ping {
+  0% { transform: translate(-50%, -50%) scale(0.05); opacity: 0.85; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+.cbd-ping {
+  width: 340px;
+  height: 340px;
+  border: 1px solid;
+  animation: cbd-ping 1.5s cubic-bezier(0.16, 0.8, 0.24, 1) forwards;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cbd-ping { animation: none; opacity: 0; }
+}
