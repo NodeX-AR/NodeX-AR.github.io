@@ -9,10 +9,11 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
+import { SCROLL_SPRING } from '../lib/motionConfig';
 import { ACHIEVEMENTS, type AchievementEntry } from '../data/portfolioData';
 
 interface AchievementsTimelineSectionProps {
-  scrollToY?: (y: number, duration?: number) => void;
+  scrollToY?: (y: number, duration?: number, onComplete?: () => void) => void;
 }
 
 interface ElevatorTimelineCardProps {
@@ -173,11 +174,7 @@ export default function AchievementsTimelineSection({
     target: portalRef,
     offset: ['start end', 'end end'],
   });
-  const portalSmooth = useSpring(portalRaw, {
-    stiffness: 95,
-    damping: 24,
-    mass: 0.45,
-  });
+  const portalSmooth = useSpring(portalRaw, SCROLL_SPRING);
 
   // The ring grows while it scrolls into place; every line endpoint below is derived from this.
   const ringScale = useTransform(portalSmooth, [0.0, 0.22, 0.9], [0.58, 1, 1]);
@@ -253,11 +250,7 @@ export default function AchievementsTimelineSection({
     target: trackRef,
     offset: ['start start', 'end end'],
   });
-  const trackSmooth = useSpring(trackRaw, {
-    stiffness: 110,
-    damping: 26,
-    mass: 0.42,
-  });
+  const trackSmooth = useSpring(trackRaw, SCROLL_SPRING);
 
   const progressFloat = useTransform(
     trackSmooth,
@@ -271,6 +264,58 @@ export default function AchievementsTimelineSection({
     [0.0, 0.03, 0.94, 0.99],
     [0.8, 1, 1, 0]
   );
+
+  // -------------------------------------------------------------------------
+  // Magnetic snap: when scrolling pauses inside the card region, glide (ease-out) to the nearest
+  // milestone so the timeline never rests half-way between two nodes.
+  // -------------------------------------------------------------------------
+  useEffect(() => {
+    if (prefersReducedMotion || !scrollToY) return;
+    let idleTimer = 0;
+    let safetyTimer = 0;
+    let snapping = false;
+
+    const finish = () => {
+      snapping = false;
+      window.clearTimeout(safetyTimer);
+    };
+
+    const settle = () => {
+      const el = trackRef.current;
+      if (!el || snapping) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const range = el.offsetHeight - window.innerHeight;
+      if (range <= 0) return;
+      const raw = (window.scrollY - top) / range;
+      // Only snap within the card region (not in the portal above or the outgoing spine below).
+      if (raw < -0.001 || raw > 0.945) return;
+
+      const last = ACHIEVEMENTS.length - 1;
+      const f = Math.min(last, Math.max(0, (raw / 0.94) * last));
+      const target = top + (Math.round(f) / last) * 0.94 * range;
+      const dist = Math.abs(target - window.scrollY);
+      if (dist < 3) return;
+
+      snapping = true;
+      const duration = Math.min(1.15, 0.5 + dist / 1100);
+      window.clearTimeout(safetyTimer);
+      safetyTimer = window.setTimeout(finish, duration * 1000 + 400);
+      scrollToY(target, duration, finish);
+    };
+
+    const onScroll = () => {
+      if (snapping) return;
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(settle, 190);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.clearTimeout(idleTimer);
+      window.clearTimeout(safetyTimer);
+    };
+  }, [prefersReducedMotion, scrollToY]);
 
   useMotionValueEvent(progressFloat, 'change', (val) => {
     const clamped = Math.min(

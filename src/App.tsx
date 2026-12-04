@@ -1,7 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, useScroll, useSpring } from 'motion/react';
 import Lenis from 'lenis';
 import SearchPortalIntro from './components/SearchPortalIntro';
+import { EASE_OUT_QUART, SCROLL_SPRING } from './lib/motionConfig';
 import HeroProjectsStage from './components/HeroProjectsStage';
 // Below-the-fold sections load in a separate chunk so the intro isn't competing with them
 const AchievementsTimelineSection = lazy(() => import('./components/AchievementsTimelineSection'));
@@ -22,12 +23,12 @@ export default function App() {
       return;
     }
 
+    // Inertial (lerp) smoothing feels silkier than a fixed-duration curve and never "stops short".
     const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      lerp: 0.085,
       smoothWheel: true,
-      wheelMultiplier: 0.92,
-      touchMultiplier: 1.45,
+      wheelMultiplier: 0.9,
+      touchMultiplier: 1.35,
     });
 
     lenisRef.current = lenis;
@@ -72,14 +73,26 @@ export default function App() {
     setShowIntro(false);
   }, []);
 
-  const scrollToY = useCallback((y: number, duration = 0.72) => {
-    const lenis = lenisRef.current;
-    if (lenis) {
-      lenis.scrollTo(y, { duration });
-    } else {
-      window.scrollTo({ top: y, behavior: 'smooth' });
-    }
-  }, []);
+  const scrollToY = useCallback(
+    (y: number, duration = 0.9, onComplete?: () => void) => {
+      const lenis = lenisRef.current;
+      if (lenis) {
+        lenis.scrollTo(y, {
+          duration,
+          easing: EASE_OUT_QUART,
+          onComplete,
+        });
+      } else {
+        window.scrollTo({ top: y, behavior: 'smooth' });
+        onComplete?.();
+      }
+    },
+    []
+  );
+
+  // Hairline page-progress bar in the Google spectrum (appears once the intro is done)
+  const { scrollYProgress } = useScroll();
+  const progressScale = useSpring(scrollYProgress, SCROLL_SPRING);
 
   const isRevealed = portalRevealing || !showIntro;
 
@@ -89,6 +102,14 @@ export default function App() {
         <SearchPortalIntro
           onZoomStart={handleZoomStart}
           onComplete={handleIntroComplete}
+        />
+      ) : null}
+
+      {!showIntro ? (
+        <motion.div
+          style={{ scaleX: progressScale }}
+          className="pointer-events-none fixed top-0 right-0 left-0 z-[60] h-[2px] origin-left bg-[linear-gradient(90deg,#4285F4,#EA4335,#FBBC05,#34A853)] opacity-80"
+          aria-hidden="true"
         />
       ) : null}
 
