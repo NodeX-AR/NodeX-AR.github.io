@@ -11,9 +11,10 @@ import {
 import { PROFILE } from '../data/portfolioData';
 import FluidPortraitOverlay from './FluidPortraitOverlay';
 import HeroContourBackdrop from './HeroContourBackdrop';
+import HeroTextFluidOverlay from './HeroTextFluidOverlay';
 
 const PHILOSOPHY_QUOTE =
-  "Somewhere tonight, someone is staring at a red error at 2 a.m., convinced everyone else just gets it. They don't. Every engineer you admire has felt like a fraud, shipped something they were ashamed of, and broken production at least once. The difference was never talent. They stayed one more hour. So be patient with the beginner you still are \u2014 the bug breaking you tonight is the story you'll tell someone else one day, to keep them going.";
+  "Work of real consequence is never born of permission; it is forged in necessity. You take the mind’s quiet turbulence, the discipline of the late hours, and the refusal to abandon an unfinished thought, and you shape it until it breathes. Algorithms are blind; machines are indifferent. Only the human drive to build—that stubborn, luminous spark—proves we were ever here.";
 
 interface SignatureStroke {
   id: string;
@@ -100,12 +101,14 @@ interface SignatureStrokeProps {
   stroke: SignatureStroke;
   progress: MotionValue<number>;
   prefersReducedMotion: boolean | null;
+  variant: 'gradient' | 'fluid-ink';
 }
 
-function GradientSignatureStroke({
+function SignatureStrokePath({
   stroke,
   progress,
   prefersReducedMotion,
+  variant,
 }: SignatureStrokeProps) {
   const offset = useTransform(progress, [stroke.start, stroke.end], [1, 0]);
   const revealOpacity = useTransform(
@@ -133,6 +136,18 @@ function GradientSignatureStroke({
     ],
     [0, 0.9, 0.9, 0]
   );
+
+  if (variant === 'fluid-ink') {
+    return (
+      <path
+        d={stroke.d}
+        stroke="#FFFFFF"
+        strokeWidth={stroke.w}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    );
+  }
 
   return (
     <>
@@ -193,11 +208,13 @@ function GradientSignatureStroke({
 interface AnimatedSignatureProps {
   progress: MotionValue<number>;
   prefersReducedMotion: boolean | null;
+  variant?: 'gradient' | 'fluid-ink';
 }
 
 function AnimatedSignatureSvg({
   progress,
   prefersReducedMotion,
+  variant = 'gradient',
 }: AnimatedSignatureProps) {
   return (
     <svg
@@ -206,28 +223,31 @@ function AnimatedSignatureSvg({
       fill="none"
       aria-label="Signature of Aswanth R"
     >
-      <defs>
-        <linearGradient
-          id="sig-full-grad"
-          x1="8"
-          y1="90"
-          x2="462"
-          y2="145"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#4285F4" />
-          <stop offset="0.34" stopColor="#EA4335" />
-          <stop offset="0.68" stopColor="#FBBC05" />
-          <stop offset="100%" stopColor="#34A853" />
-        </linearGradient>
-      </defs>
+      {variant === 'gradient' ? (
+        <defs>
+          <linearGradient
+            id="sig-full-grad"
+            x1="8"
+            y1="90"
+            x2="462"
+            y2="145"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#4285F4" />
+            <stop offset="0.34" stopColor="#EA4335" />
+            <stop offset="0.68" stopColor="#FBBC05" />
+            <stop offset="100%" stopColor="#34A853" />
+          </linearGradient>
+        </defs>
+      ) : null}
 
       {SIGNATURE_STROKES.map((stroke) => (
-        <GradientSignatureStroke
+        <SignatureStrokePath
           key={stroke.id}
           stroke={stroke}
           progress={progress}
           prefersReducedMotion={prefersReducedMotion}
+          variant={variant}
         />
       ))}
     </svg>
@@ -238,6 +258,7 @@ export default function ClosingProfileSection() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const stickyFrameRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const textColRef = useRef<HTMLDivElement | null>(null);
   const portraitBoxRef = useRef<HTMLDivElement | null>(null);
   const sigSlotRef = useRef<HTMLDivElement | null>(null);
 
@@ -316,7 +337,13 @@ export default function ClosingProfileSection() {
 
   const drawProgress = useTransform(stageSmooth, [0.18, 0.58], [0, 1]);
 
-  const sigOpacity = useTransform(stageSmooth, [0.08, 0.17], [0, 1]);
+  // Flying gradient signature draws center-screen -> glides to slot -> cross-fades to fluid-ink signature
+  const sigOpacity = useTransform(
+    stageSmooth,
+    [0.08, 0.17, 0.72, 0.82],
+    [0, 1, 1, 0]
+  );
+  const settledSigOpacity = useTransform(stageSmooth, [0.72, 0.82], [0, 1]);
   const sigX = useTransform(stageSmooth, [0.6, 0.8], [0, sigTarget.dx]);
   const sigY = useTransform(stageSmooth, [0.6, 0.8], [0, sigTarget.dy]);
   const sigScale = useTransform(
@@ -325,55 +352,77 @@ export default function ClosingProfileSection() {
     [1, sigTarget.scale]
   );
 
-  // Page stays hidden until signature finishes drawing (0.58..0.60)
+  // Full-screen page stays hidden until signature finishes drawing (0.58..0.60)
   const cardOpacity = useTransform(stageSmooth, [0.6, 0.8], [0, 1]);
 
-  const closingCard = (
-    <div ref={cardRef} className="relative z-10 w-full max-w-[1200px]">
+  const closingContent = (
+    <div ref={cardRef} className="relative z-10 h-full w-full bg-[#050507]">
       {/* Exact same backdrop + generative contour engine as Page 1 */}
       <div
-        className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl border border-white/10 bg-[#050507] shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
+        className="pointer-events-none absolute inset-0 overflow-hidden bg-[#050507]"
         aria-hidden="true"
       >
         <HeroContourBackdrop cardRef={cardRef} />
       </div>
 
-      {/* Exact same responsive flex split as Page 1: stacked on mobile, side-by-side md+ */}
-      <div className="relative z-10 flex h-[calc(100svh-3rem)] min-h-[480px] max-h-[720px] flex-col md:h-[480px] md:min-h-[480px] md:max-h-none md:flex-row lg:h-[520px]">
-        {/* LEFT COLUMN (top on mobile): Philosophy Quote + Faithfully / Aswanth R / Sign */}
-        <div className="relative z-10 flex w-full shrink-0 flex-col justify-center px-6 pt-6 pb-2 sm:px-8 sm:pt-8 md:w-[50%] md:py-10 md:pl-10 md:pr-4 lg:pl-14 lg:pr-6">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-zinc-500">
-            {PROFILE.handle} · {PROFILE.email}
-          </p>
+      {/* Exact same WebGL fluid color swipe overlay over the entire text + signature column */}
+      <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden mix-blend-multiply">
+        <HeroTextFluidOverlay textColRef={textColRef} cardRef={cardRef} />
+      </div>
 
-          <blockquote className="mt-2.5 max-w-[44ch] text-[12.5px] leading-[1.54] text-zinc-200 sm:text-[14.5px] md:mt-4 md:text-[14.5px] md:leading-[1.6] lg:text-[16.5px] lg:leading-[1.65]">
-            &ldquo;{PHILOSOPHY_QUOTE}&rdquo;
-          </blockquote>
-
-          <div className="mt-3.5 sm:mt-5">
-            <p className="font-serif text-sm italic text-zinc-400 sm:text-base">
-              — Faithfully
-            </p>
-            <p className="mt-0.5 text-base font-bold tracking-tight text-white sm:text-lg">
-              {PROFILE.name}
+      {/* Full-Screen 50/50 Split Matching Page 1 Edge-to-Edge */}
+      <div className="relative z-10 flex h-full w-full flex-col md:flex-row">
+        {/* LEFT HALF (top on mobile): Philosophy Quote + Faithfully / Aswanth R / Fluid-Reactive Sign */}
+        <div
+          ref={textColRef}
+          className="relative z-10 flex w-full shrink-0 flex-col justify-center px-6 pt-6 pb-2 sm:px-10 sm:pt-8 md:h-full md:w-[50%] md:py-12 md:pl-14 lg:pl-24 md:pr-6"
+        >
+          <div className="max-w-[540px]">
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-zinc-300">
+              {PROFILE.handle} <span aria-hidden="true">·</span> {PROFILE.email}
             </p>
 
-            {/* Target resting box where the animated signature lands */}
-            <div
-              ref={sigSlotRef}
-              className="mt-1.5 h-[48px] w-[104px] sm:h-[60px] sm:w-[128px]"
-            >
-              {prefersReducedMotion ? (
-                <AnimatedSignatureSvg
-                  progress={drawProgress}
-                  prefersReducedMotion
-                />
-              ) : null}
+            <blockquote className="mt-3 text-[13px] font-medium leading-[1.5] tracking-tight text-white sm:text-[15.5px] md:mt-5 md:text-[17px] md:leading-[1.58] lg:text-[20px] lg:leading-[1.6]">
+              &ldquo;{PHILOSOPHY_QUOTE}&rdquo;
+            </blockquote>
+
+            <div className="mt-4 border-t border-white/15 pt-3.5 sm:mt-6 sm:pt-5">
+              <p className="font-serif text-sm italic text-zinc-200 sm:text-base">
+                — Faithfully
+              </p>
+              <p className="mt-0.5 text-base font-bold tracking-tight text-white sm:text-xl">
+                {PROFILE.name}
+              </p>
+
+              {/* Target resting box where the animated signature docks under the fluid swipe */}
+              <div
+                ref={sigSlotRef}
+                className="mt-1.5 h-[48px] w-[104px] sm:h-[60px] sm:w-[128px]"
+              >
+                {prefersReducedMotion ? (
+                  <AnimatedSignatureSvg
+                    progress={drawProgress}
+                    prefersReducedMotion
+                    variant="fluid-ink"
+                  />
+                ) : (
+                  <motion.div
+                    style={{ opacity: settledSigOpacity }}
+                    className="h-full w-full"
+                  >
+                    <AnimatedSignatureSvg
+                      progress={drawProgress}
+                      prefersReducedMotion={false}
+                      variant="fluid-ink"
+                    />
+                  </motion.div>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* RIGHT COLUMN (bottom on mobile): Exact same blended portrait as Page 1 */}
+        {/* RIGHT HALF (bottom on mobile): Full-bleed blended portrait matching Page 1 */}
         <div className="relative flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none">
           <div className="absolute inset-0 flex items-start justify-center pt-1 md:block md:h-full md:w-full md:pt-0 [container-type:size]">
             {!imageError ? (
@@ -423,31 +472,31 @@ export default function ClosingProfileSection() {
     return (
       <section
         id="dossier"
-        className="relative flex min-h-[100svh] items-center justify-center bg-[#06070B] px-4 py-8 sm:px-6"
+        className="relative flex h-[100svh] w-full items-stretch bg-[#050507]"
       >
-        {closingCard}
+        {closingContent}
       </section>
     );
   }
 
   return (
-    <section id="dossier" className="relative overflow-x-clip bg-[#06070B]">
+    <section id="dossier" className="relative overflow-x-clip bg-[#050507]">
       <div ref={stageRef} className="relative h-[400svh]">
         <div
           ref={stickyFrameRef}
-          className="sticky top-0 flex h-[100svh] items-center justify-center overflow-hidden px-4 sm:px-6"
+          className="sticky top-0 flex h-[100svh] w-full items-stretch justify-center overflow-hidden"
         >
-          {/* Closing Card — Hidden until signature finishes drawing; fixed position keeps sigSlot measurement exact */}
+          {/* Full-Bleed Closing Page — Hidden until signature finishes drawing */}
           <motion.div
             style={{ opacity: cardOpacity }}
-            className={`flex w-full items-center justify-center will-change-[opacity] ${
+            className={`flex h-full w-full items-stretch justify-center will-change-[opacity] ${
               isCardInteractive ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
-            {closingCard}
+            {closingContent}
           </motion.div>
 
-          {/* Animated Scroll-Drawn Signature: draws big in center -> shrinks & glides to slot */}
+          {/* Animated Scroll-Drawn Signature: draws vibrant gradient center-screen -> glides & settles into fluid-reactive slot */}
           <motion.div
             style={{
               width: sigTarget.baseW,
@@ -462,6 +511,7 @@ export default function ClosingProfileSection() {
             <AnimatedSignatureSvg
               progress={drawProgress}
               prefersReducedMotion={prefersReducedMotion}
+              variant="gradient"
             />
           </motion.div>
         </div>
