@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   motion,
   type MotionValue,
@@ -14,7 +14,7 @@ import HeroContourBackdrop from './HeroContourBackdrop';
 import HeroTextFluidOverlay from './HeroTextFluidOverlay';
 
 const PHILOSOPHY_QUOTE =
-  "Work of real consequence is never born of permission; it is forged in necessity. You take the mind’s quiet turbulence, the discipline of the late hours, and the refusal to abandon an unfinished thought, and you shape it until it breathes. Algorithms are blind; machines are indifferent. Only the human drive to build—that stubborn, luminous spark—proves we were ever here.";
+  "Work of real consequence is never born of permission; it is forged in necessity. You take the mind's quiet turbulence, the discipline of the late hours, and the refusal to abandon an unfinished thought, and you shape it until it breathes. Algorithms are blind; machines are indifferent. Only the human drive to build\u2014that stubborn, luminous spark\u2014proves we were ever here.";
 
 interface SignatureStroke {
   id: string;
@@ -265,6 +265,20 @@ export default function ClosingProfileSection() {
   const prefersReducedMotion = useReducedMotion();
   const [imageError, setImageError] = useState(false);
   const [isCardInteractive, setIsCardInteractive] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsDesktopViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   // Exact pixel deltas connecting center-of-screen signature -> resting slot under "Aswanth R"
   const [sigTarget, setSigTarget] = useState({
@@ -366,7 +380,7 @@ export default function ClosingProfileSection() {
       </div>
 
       {/* Exact same WebGL fluid color swipe overlay over the entire text + signature column */}
-      <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden mix-blend-multiply">
+      <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden mix-blend-multiply">
         <HeroTextFluidOverlay textColRef={textColRef} cardRef={cardRef} />
       </div>
 
@@ -375,18 +389,18 @@ export default function ClosingProfileSection() {
         {/* LEFT HALF (top on mobile): Philosophy Quote + Faithfully / Aswanth R / Fluid-Reactive Sign */}
         <div
           ref={textColRef}
-          className="relative z-10 flex w-full shrink-0 flex-col justify-center px-6 pt-6 pb-2 sm:px-10 sm:pt-8 md:h-full md:w-[50%] md:py-12 md:pl-14 lg:pl-24 md:pr-6"
+          className="relative z-20 flex w-full shrink-0 flex-col justify-center px-6 pt-6 pb-1 sm:px-10 sm:pt-8 sm:pb-2 md:h-full md:w-[50%] md:py-12 md:pl-14 lg:pl-24 md:pr-6"
         >
           <div className="max-w-[540px]">
             <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-zinc-300">
               {PROFILE.handle} <span aria-hidden="true">·</span> {PROFILE.email}
             </p>
 
-            <blockquote className="mt-3 text-[13px] font-medium leading-[1.5] tracking-tight text-white sm:text-[15.5px] md:mt-5 md:text-[17px] md:leading-[1.58] lg:text-[20px] lg:leading-[1.6]">
+            <blockquote className="mt-2.5 text-[13px] font-medium leading-[1.48] tracking-tight text-white sm:text-[15.5px] md:mt-5 md:text-[17px] md:leading-[1.58] lg:text-[20px] lg:leading-[1.6]">
               &ldquo;{PHILOSOPHY_QUOTE}&rdquo;
             </blockquote>
 
-            <div className="mt-4 border-t border-white/15 pt-3.5 sm:mt-6 sm:pt-5">
+            <div className="mt-3 border-t border-white/15 pt-3 sm:mt-6 sm:pt-5">
               <p className="font-serif text-sm italic text-zinc-200 sm:text-base">
                 — Faithfully
               </p>
@@ -423,25 +437,26 @@ export default function ClosingProfileSection() {
         </div>
 
         {/* RIGHT HALF (bottom on mobile): Full-bleed blended portrait matching Page 1 */}
-        <div className="relative flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none">
-          <div className="absolute inset-0 flex items-start justify-center pt-1 md:block md:h-full md:w-full md:pt-0 [container-type:size]">
+        <div className="relative z-10 -mt-5 sm:-mt-6 md:mt-0 flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none">
+          <div className="absolute inset-0">
             {!imageError ? (
               <div
                 ref={portraitBoxRef}
-                className="hero-portrait-mask relative h-[min(100cqw,100cqh)] w-[min(100cqw,100cqh)] md:h-full md:w-full"
+                className="closing-portrait-mask relative h-full w-full"
               >
                 <img
                   src={PROFILE.portraitSrc}
                   alt={PROFILE.portraitAlt}
                   referrerPolicy="no-referrer"
                   onError={() => setImageError(true)}
-                  className="block h-full w-full object-cover object-center grayscale contrast-[1.12] brightness-[0.96]"
+                  className="block h-full w-full object-cover object-top md:object-center grayscale contrast-[1.12] brightness-[0.96]"
                 />
 
                 <FluidPortraitOverlay
                   overlaySrc={PROFILE.portraitOverlaySrc}
                   containerRef={portraitBoxRef}
                   cardRef={cardRef}
+                  objectPosY={isDesktopViewport ? 0.5 : 0}
                 />
 
                 <div
@@ -449,11 +464,19 @@ export default function ClosingProfileSection() {
                   aria-hidden="true"
                 />
                 <div
-                  className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[14%] bg-gradient-to-b from-[#050507] via-[#050507]/45 to-transparent md:hidden"
+                  className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[10%] bg-gradient-to-b from-[#050507] via-[#050507]/45 to-transparent md:hidden"
                   aria-hidden="true"
                 />
                 <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[12%] bg-gradient-to-t from-[#050507] to-transparent"
+                  className="pointer-events-none absolute inset-y-0 left-0 z-20 w-[14%] bg-gradient-to-r from-[#050507] via-[#050507]/50 to-transparent md:hidden"
+                  aria-hidden="true"
+                />
+                <div
+                  className="pointer-events-none absolute inset-y-0 right-0 z-20 w-[14%] bg-gradient-to-l from-[#050507] via-[#050507]/50 to-transparent md:hidden"
+                  aria-hidden="true"
+                />
+                <div
+                  className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[24%] bg-gradient-to-t from-[#050507] via-[#050507]/65 to-transparent"
                   aria-hidden="true"
                 />
               </div>
