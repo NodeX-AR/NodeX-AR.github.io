@@ -392,26 +392,26 @@ export default function ClosingProfileSection() {
           className="relative z-20 flex w-full shrink-0 flex-col justify-center px-6 pt-6 pb-1 sm:px-10 sm:pt-8 sm:pb-2 md:h-full md:w-[50%] md:py-12 md:pl-14 lg:pl-24 md:pr-6"
         >
           <div className="max-w-[540px]">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-zinc-300">
+            <p className="font-mono text-[11.5px] uppercase tracking-[0.2em] text-zinc-300 sm:text-xs">
               {PROFILE.handle} <span aria-hidden="true">·</span> {PROFILE.email}
             </p>
 
-            <blockquote className="mt-2.5 text-[13px] font-medium leading-[1.48] tracking-tight text-white sm:text-[15.5px] md:mt-5 md:text-[17px] md:leading-[1.58] lg:text-[20px] lg:leading-[1.6]">
+            <blockquote className="mt-3 text-[15px] font-medium leading-[1.52] tracking-tight text-white sm:text-[16.5px] sm:leading-[1.56] md:mt-5 md:text-[17px] md:leading-[1.58] lg:text-[20px] lg:leading-[1.6]">
               &ldquo;{PHILOSOPHY_QUOTE}&rdquo;
             </blockquote>
 
-            <div className="mt-3 border-t border-white/15 pt-3 sm:mt-6 sm:pt-5">
-              <p className="font-serif text-sm italic text-zinc-200 sm:text-base">
+            <div className="mt-3.5 border-t border-white/15 pt-3 sm:mt-6 sm:pt-5">
+              <p className="font-serif text-[15px] italic text-zinc-200 sm:text-base">
                 — Faithfully
               </p>
-              <p className="mt-0.5 text-base font-bold tracking-tight text-white sm:text-xl">
+              <p className="mt-0.5 text-lg font-bold tracking-tight text-white sm:text-xl">
                 {PROFILE.name}
               </p>
 
               {/* Target resting box where the animated signature docks under the fluid swipe */}
               <div
                 ref={sigSlotRef}
-                className="mt-1.5 h-[48px] w-[104px] sm:h-[60px] sm:w-[128px]"
+                className="mt-1 h-[36px] w-[78px] sm:h-[48px] sm:w-[104px] md:h-[58px] md:w-[124px]"
               >
                 {prefersReducedMotion ? (
                   <AnimatedSignatureSvg
@@ -437,7 +437,7 @@ export default function ClosingProfileSection() {
         </div>
 
         {/* RIGHT HALF (bottom on mobile): Full-bleed blended portrait matching Page 1 */}
-        <div className="relative z-10 -mt-5 sm:-mt-6 md:mt-0 flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none">
+        <div className="relative z-10 -mt-3 sm:-mt-4 md:mt-0 flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none">
           <div className="absolute inset-0">
             {!imageError ? (
               <div
@@ -464,15 +464,19 @@ export default function ClosingProfileSection() {
                   aria-hidden="true"
                 />
                 <div
-                  className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[10%] bg-gradient-to-b from-[#050507] via-[#050507]/45 to-transparent md:hidden"
+                  className="closing-top-blur-mask pointer-events-none absolute inset-x-0 top-0 z-20 h-[22%] backdrop-blur-lg md:hidden"
                   aria-hidden="true"
                 />
                 <div
-                  className="pointer-events-none absolute inset-y-0 left-0 z-20 w-[14%] bg-gradient-to-r from-[#050507] via-[#050507]/50 to-transparent md:hidden"
+                  className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[26%] bg-gradient-to-b from-[#050507] via-[#050507]/65 to-transparent md:hidden"
                   aria-hidden="true"
                 />
                 <div
-                  className="pointer-events-none absolute inset-y-0 right-0 z-20 w-[14%] bg-gradient-to-l from-[#050507] via-[#050507]/50 to-transparent md:hidden"
+                  className="pointer-events-none absolute inset-y-0 left-0 z-20 w-[18%] bg-gradient-to-r from-[#050507] via-[#050507]/55 to-transparent md:hidden"
+                  aria-hidden="true"
+                />
+                <div
+                  className="pointer-events-none absolute inset-y-0 right-0 z-20 w-[18%] bg-gradient-to-l from-[#050507] via-[#050507]/55 to-transparent md:hidden"
                   aria-hidden="true"
                 />
                 <div
