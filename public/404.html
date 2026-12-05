@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Page not found — Aswanth R</title>
+<meta name="description" content="This page doesn't exist. Head back to the portfolio of Aswanth R (NodeX-AR).">
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#0B0C0F">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#0B0C0F;--ink:#F4F4F6;--dim:#8A92A6;--line:#262A35;
+  --b:#4285F4;--r:#EA4335;--y:#FBBC05;--g:#34A853;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --sans:"Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#c{pointer-events:none}
+.copy{
+  position:fixed;left:0;right:0;bottom:0;
+  padding:0 clamp(20px,5vw,56px) calc(clamp(24px,5vh,48px) + env(safe-area-inset-bottom,0px));
+  pointer-events:none;
+  display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;
+}
+.copy > *{pointer-events:auto}
+h1{font:600 clamp(26px,4vw,40px)/1.1 var(--display);letter-spacing:-.025em;margin:0 0 10px}
+.copy p{margin:0;max-width:32em;color:#B8BECC}
+#path.chip-path{font-family:var(--mono);font-size:.88em;color:var(--ink);background:#171A22;border:1px solid var(--line);padding:1px 7px;border-radius:4px;word-break:break-all}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.btn{
+  font:600 16px/1 var(--display);text-decoration:none;color:var(--ink);
+  padding:14px 22px;border-radius:999px;border:1px solid #3A4050;transition:background .15s,border-color .15s,color .15s;
+}
+.btn:hover{border-color:var(--ink);background:#171A22}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.primary:hover{background:#fff}
+.btn:focus-visible{outline:2px solid var(--b);outline-offset:3px}
+.hint{
+  position:fixed;top:clamp(18px,4vh,36px);left:0;right:0;text-align:center;
+  font:400 13px/1.4 var(--mono);color:var(--dim);transition:opacity .6s;pointer-events:none;padding:0 20px;
+}
+.hint.gone{opacity:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="hint" id="hint" aria-hidden="true">Move your cursor. The orb follows and leaves colour behind. Click or press any key to send a ping.</div>
+
+<div class="copy">
+  <div>
+    <h1>Page not found</h1>
+    <p>Nothing is served at <span id="path">this URL</span>. The link may be mistyped, or the page may have moved.</p>
+    <div class="actions">
+      <a class="btn primary" href="/">Go to the portfolio</a>
+      <a class="btn" href="/about">Read the about page</a>
+    </div>
+  </div>
+</div>
+<span class="sr">Decorative: a glowing orb follows the cursor through thousands of particles that spell 404.</span>
+
+<script>
+(function(){
+  /* Show the real address only when there is one; otherwise the sentence reads "at this URL". */
+  var pth = location.pathname + location.search, pe = document.getElementById('path');
+  if (pth && pth !== '/' && !/(^|\/)(404\.html|srcdoc|blank)$/.test(pth) && location.protocol.indexOf('http') === 0){
+    if (pth.length > 80) pth = pth.slice(0, 77) + '…';
+    pe.textContent = pth; pe.className = 'chip-path';
+  }
+
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var glc = document.getElementById('gl'), ov = document.getElementById('c'), ctx = ov.getContext('2d');
+  var hint = document.getElementById('hint'), hintGone = false;
+  var gl = null;
+  try { gl = glc.getContext('webgl', { alpha:true, premultipliedAlpha:true, antialias:false }) || glc.getContext('experimental-webgl'); } catch(e){}
+
+  /* Smooth Google-colour gradient as a lookup table (no hard bands). */
+  var STOPS = [[66,133,244],[234,67,53],[251,188,5],[52,168,83]], LUT = new Float32Array(256 * 3);
+  (function(){
+    for (var i = 0; i < 256; i++){
+      var t = i / 256 * 4, k = Math.floor(t), f = t - k; f = f * f * (3 - 2 * f);
+      var a = STOPS[k % 4], b = STOPS[(k + 1) % 4];
+      for (var c = 0; c < 3; c++) LUT[i * 3 + c] = (a[c] + (b[c] - a[c]) * f) / 255;
+    }
+  })();
+  function lut(t){ t = t - Math.floor(t); return ((t * 256) | 0) * 3; }
+
+  var W, H, DPR, N = 0, cx, cy, gw, gh, bl, bw;
+  var hx, hy, hz, x, y, z, vx, vy, vz, en, cr, cg, cb, sx, sy, buf;
+  var mouse = { x: 0, y: 0, active: false, last: -1e9 };
+  var sc = { x: 0, y: 0, vx: 0, vy: 0, ph: 0, trail: [], init: false };
+  var rot = { x: 0, y: 0, tx: 0, ty: 0 };
+  var lineF = 0, pings = [], assembled = false, prog = null, aLoc = {}, uLoc = {}, ibuf = null, ecount = 0;
+
+  /* ---------- WebGL setup ---------- */
+  function sh(type, src){ var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  function initGL(){
+    var vs = 'attribute vec3 aPos; attribute vec4 aEC;'
+      + 'uniform vec2 uRes; uniform vec2 uC; uniform vec2 uRot; uniform float uDist; uniform float uDpr; uniform float uSize; uniform float uLine; uniform float uLF;'
+      + 'varying vec3 vCol; varying float vA; varying float vL;'
+      + 'void main(){'
+      + ' vec3 p = vec3(aPos.xy - uC, aPos.z);'
+      + ' float cy_ = cos(uRot.y), sy_ = sin(uRot.y), cx_ = cos(uRot.x), sx_ = sin(uRot.x);'
+      + ' vec3 q = vec3(cy_*p.x + sy_*p.z, p.y, -sy_*p.x + cy_*p.z);'
+      + ' q = vec3(q.x, cx_*q.y - sx_*q.z, sx_*q.y + cx_*q.z);'
+      + ' float s = uDist / (uDist - q.z);'
+      + ' vec2 sp = uC + q.xy * s;'
+      + ' gl_Position = vec4(sp.x / uRes.x * 2.0 - 1.0, 1.0 - sp.y / uRes.y * 2.0, 0.0, 1.0);'
+      + ' float depth = clamp(0.5 + q.z / 150.0, 0.0, 1.0);'
+      + ' float e = aEC.x;'
+      + ' gl_PointSize = uSize * (1.0 + e * 1.5) * s * uDpr;'
+      + ' vec3 base = vec3(0.62, 0.66, 0.78) * (0.72 + 0.28 * depth);'
+      + ' vCol = mix(base, aEC.yzw * (0.9 + 0.5 * depth), clamp(e * 1.4, 0.0, 1.0));'
+      + ' vL = uLine;'
+      + ' vA = uLine > 0.5 ? uLF * (0.07 + 0.08 * depth + 0.6 * e) : (0.5 + 0.12 * depth + 0.5 * e);'
+      + '}';
+    var fs = 'precision mediump float; varying vec3 vCol; varying float vA; varying float vL;'
+      + 'void main(){ float a = vA;'
+      + ' if (vL < 0.5){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard; a *= smoothstep(0.25, 0.0, r); }'
+      + ' gl_FragColor = vec4(vCol * a, a); }';
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)){ gl = null; return; }
+    gl.useProgram(prog);
+    aLoc.pos = gl.getAttribLocation(prog, 'aPos'); aLoc.ec = gl.getAttribLocation(prog, 'aEC');
+    ['uRes','uC','uRot','uDist','uDpr','uSize','uLine','uLF'].forEach(function(n){ uLoc[n] = gl.getUniformLocation(prog, n); });
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); ibuf = gl.createBuffer();
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  }
+
+  /* ---------- Build particles: "404" extruded into a slab ---------- */
+  function build(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+    [glc, ov].forEach(function(c){ c.width = W * DPR; c.height = H * DPR; });
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (gl) gl.viewport(0, 0, glc.width, glc.height);
+
+    var count = !gl ? 6000 : (W < 700 ? 22000 : (W < 1100 ? 34000 : 48000));
+    var targetW = Math.min(W * 0.9, 940);
+    var fs = 220, font = '700 ' + fs + 'px "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif';
+    var off = document.createElement('canvas'), oc = off.getContext('2d');
+    oc.font = font; var tw = Math.ceil(oc.measureText('404').width);
+    off.width = tw + 20; off.height = Math.ceil(fs * 1.3);
+    oc.font = font; oc.textBaseline = 'alphabetic'; oc.fillStyle = '#fff'; oc.fillText('404', 10, fs);
+    var d = oc.getImageData(0, 0, off.width, off.height).data, ink = [], minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (var yy = 0; yy < off.height; yy++) for (var xx = 0; xx < off.width; xx++){
+      if (d[(yy * off.width + xx) * 4 + 3] > 140){ ink.push(xx, yy); if (xx < minX) minX = xx; if (xx > maxX) maxX = xx; if (yy < minY) minY = yy; if (yy > maxY) maxY = yy; }
+    }
+    var s = targetW / tw, T = targetW * 0.045, inkN = ink.length / 2;
+    cx = W / 2; cy = Math.min(H * 0.4, H - 300); cy = Math.max(cy, (maxY - minY) * s / 2 + 70);
+    gw = (maxX - minX) * s; bl = cx - gw / 2; bw = gw;
+
+    var fresh = !assembled && !reduce;
+    N = count;
+    hx = new Float32Array(N); hy = new Float32Array(N); hz = new Float32Array(N);
+    x = new Float32Array(N); y = new Float32Array(N); z = new Float32Array(N);
+    vx = new Float32Array(N); vy = new Float32Array(N); vz = new Float32Array(N);
+    en = new Float32Array(N); cr = new Float32Array(N); cg = new Float32Array(N); cb = new Float32Array(N);
+    sx = new Float32Array(N); sy = new Float32Array(N); buf = new Float32Array(N * 7);
+    for (var i = 0; i < N; i++){
+      var k = ((Math.random() * inkN) | 0) * 2;
+      hx[i] = cx + (ink[k] + Math.random() - .5 - (minX + maxX) / 2) * s;
+      hy[i] = cy + (ink[k + 1] + Math.random() - .5 - (minY + maxY) / 2) * s;
+      hz[i] = (Math.random() - .5) * 2 * T; // fill the whole depth, so the sides are solid too
+      if (fresh){ x[i] = Math.random() * W; y[i] = Math.random() * H; z[i] = (Math.random() - .5) * 700; }
+      else { x[i] = hx[i]; y[i] = hy[i]; z[i] = hz[i]; }
+    }
+    buildLinks(T, inkN * s * s);
+    if (!sc.init){ sc.init = true; sc.x = W * .15; sc.y = H * .2; }
+  }
+
+
+  /* Link every particle to its nearest neighbours (built once, from the rest positions). */
+  function buildLinks(T, sArea){
+    ecount = 0; if (!gl) return;
+    var vol = sArea * 2 * T, sp = Math.cbrt(vol / N), rmax = sp * 2.1, rm2 = rmax * rmax, i, j;
+    var mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+    for (i = 0; i < N; i++){ if (hx[i] < mnx) mnx = hx[i]; if (hx[i] > mxx) mxx = hx[i]; if (hy[i] < mny) mny = hy[i]; if (hy[i] > mxy) mxy = hy[i]; }
+    var GX = Math.floor((mxx - mnx) / rmax) + 1, GY = Math.floor((mxy - mny) / rmax) + 1, GZ = Math.floor(2 * T / rmax) + 1;
+    var head = new Int32Array(GX * GY * GZ).fill(-1), nxt = new Int32Array(N), cix = new Int32Array(N), ciy = new Int32Array(N), ciz = new Int32Array(N);
+    for (i = 0; i < N; i++){
+      var a = Math.floor((hx[i] - mnx) / rmax), b = Math.floor((hy[i] - mny) / rmax), c = Math.floor((hz[i] + T) / rmax);
+      cix[i] = a; ciy[i] = b; ciz[i] = c; var ci = a + b * GX + c * GX * GY; nxt[i] = head[ci]; head[ci] = i;
+    }
+    var seen = new Set(), pairs = [], K = 3, bj = [0, 0, 0], bd = [0, 0, 0];
+    for (i = 0; i < N; i++){
+      var cnt = 0; bd[0] = bd[1] = bd[2] = 1e18; bj[0] = bj[1] = bj[2] = -1;
+      for (var dz = -1; dz <= 1; dz++){ var zz = ciz[i] + dz; if (zz < 0 || zz >= GZ) continue;
+        for (var dy = -1; dy <= 1; dy++){ var yy = ciy[i] + dy; if (yy < 0 || yy >= GY) continue;
+          for (var dx = -1; dx <= 1; dx++){ var xx = cix[i] + dx; if (xx < 0 || xx >= GX) continue;
+            for (j = head[xx + yy * GX + zz * GX * GY]; j >= 0; j = nxt[j]){
+              if (j === i) continue;
+              var ex = hx[i] - hx[j], ey = hy[i] - hy[j], ez = hz[i] - hz[j], d2 = ex * ex + ey * ey + ez * ez;
+              if (d2 >= rm2) continue;
+              if (d2 < bd[2]){
+                if (d2 < bd[1]){ bd[2] = bd[1]; bj[2] = bj[1]; if (d2 < bd[0]){ bd[1] = bd[0]; bj[1] = bj[0]; bd[0] = d2; bj[0] = j; } else { bd[1] = d2; bj[1] = j; } }
+                else { bd[2] = d2; bj[2] = j; }
+              }
+            }
+          }
+        }
+      }
+      for (var q = 0; q < K; q++){
+        j = bj[q]; if (j < 0) continue;
+        var key = i < j ? i * N + j : j * N + i;
+        if (!seen.has(key)){ seen.add(key); pairs.push(i, j); }
+      }
+    }
+    ecount = pairs.length;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(pairs), gl.STATIC_DRAW);
+  }
+
+  function ping(px, py){ pings.push({ x: px, y: py, t: 0 }); if (pings.length > 5) pings.shift(); }
+
+  /* ---------- Simulation ---------- */
+  var DIST = 900, last = performance.now(), T0 = last;
+  function step(dt, now){
+    var i, follow = mouse.active && (now - mouse.last < 2400), tx, ty, t = (now - T0) / 1000;
+    if (follow){ tx = mouse.x; ty = mouse.y; }
+    else { tx = cx + Math.sin(t * .55) * gw * .46; ty = cy + Math.sin(t * .8 + 1) * 120 + Math.cos(t * .3) * 30; }
+    // Critically-damped spring: the orb glides to the cursor like a fluid body.
+    sc.vx += (tx - sc.x) * 140 * dt; sc.vy += (ty - sc.y) * 140 * dt;
+    var ox = sc.x, oy = sc.y, oph = sc.ph;
+    var dm = Math.exp(-dt * 22); sc.vx *= dm; sc.vy *= dm; sc.x += sc.vx * dt; sc.y += sc.vy * dt;
+    var spd = Math.hypot(sc.vx, sc.vy);
+    sc.ph += spd * dt * .0013 + dt * .04;
+    sc.trail.push({ x: sc.x, y: sc.y, ph: sc.ph }); if (sc.trail.length > 42) sc.trail.shift();
+
+    // Scene tilt toward the cursor (or a slow idle sway).
+    if (follow){ rot.ty = (mouse.x / W - .5) * 1.05; rot.tx = -(mouse.y / H - .5) * .6; }
+    else { rot.ty = Math.sin(t * .4) * .22; rot.tx = Math.cos(t * .33) * .08; }
+    var k = 1 - Math.exp(-dt * 4); rot.y += (rot.ty - rot.y) * k; rot.x += (rot.tx - rot.x) * k;
+    var cY = Math.cos(rot.y), sY = Math.sin(rot.y), cX = Math.cos(rot.x), sX = Math.sin(rot.x);
+
+    var rs = (W < 700 ? 62 : 86), rs2 = rs * rs, mr = 120, mr2 = mr * mr;
+    var damp = Math.pow(.86, dt * 60), decay = Math.exp(-dt * 1.2), stiff = 24;
+    var svx = sc.vx * .045, svy = sc.vy * .045;
+    var sdx = sc.x - ox, sdy = sc.y - oy, sl2 = sdx * sdx + sdy * sdy + 1e-6;
+    // Links fade in only once the particles have settled into the digits.
+    var off = 0, sm = 240, stp = Math.max(1, (N / sm) | 0);
+    for (i = 0; i < N; i += stp){ off += Math.abs(x[i] - hx[i]) + Math.abs(y[i] - hy[i]); }
+    off /= (N / stp);
+    lineF += ((off < 14 ? 1 : 0) - lineF) * Math.min(1, dt * 1.6);
+    for (i = 0; i < pings.length; i++) pings[i].t += dt;
+    pings = pings.filter(function(p){ return p.t < 1.6; });
+
+    for (i = 0; i < N; i++){
+      // project (same maths as the shader) for interaction tests
+      var px = x[i] - cx, py = y[i] - cy, pz = z[i];
+      var qx = cY * px + sY * pz, qz = -sY * px + cY * pz, qy = cX * py - sX * qz, qz2 = sX * py + cX * qz;
+      var sc_ = DIST / (DIST - qz2), ssx = cx + qx * sc_, ssy = cy + qy * sc_;
+      sx[i] = ssx; sy[i] = ssy;
+
+      var fx = (hx[i] - x[i]) * stiff, fy = (hy[i] - y[i]) * stiff, fz = (hz[i] - z[i]) * stiff;
+      var e = en[i] * decay;
+
+      // Orb: drags particles along its motion (fluid) and lights them with the current gradient colour.
+      // Distance to the orb's path this frame (a segment), so the wake is continuous at any frame rate.
+      var tt = ((ssx - ox) * sdx + (ssy - oy) * sdy) / sl2; tt = tt < 0 ? 0 : (tt > 1 ? 1 : tt);
+      var dx = ssx - (ox + sdx * tt), dy = ssy - (oy + sdy * tt), d2 = dx * dx + dy * dy, c0 = oph + (sc.ph - oph) * tt;
+      if (d2 < rs2){
+        var f = 1 - Math.sqrt(d2) / rs;
+        vx[i] += svx * f * f; vy[i] += svy * f * f;
+        if (d2 > 4){ var dd = Math.sqrt(d2), push = f * 520 * dt; vx[i] += dx / dd * push; vy[i] += dy / dd * push; }
+        var ne = Math.min(1, f * 1.25);
+        if (ne > e){ e = ne; var li = lut(c0 + (dx / rs) * .035); cr[i] = LUT[li]; cg[i] = LUT[li + 1]; cb[i] = LUT[li + 2]; }
+      }
+      // Cursor repulsion
+      if (mouse.active){
+        var mdx = ssx - mouse.x, mdy = ssy - mouse.y, md2 = mdx * mdx + mdy * mdy;
+        if (md2 < mr2 && md2 > .01){ var md = Math.sqrt(md2), g = (1 - md / mr) * 700; fx += mdx / md * g; fy += mdy / md * g; }
+      }
+      // Ping shockwaves
+      for (var p = 0; p < pings.length; p++){
+        var pg = pings[p], pdx = ssx - pg.x, pdy = ssy - pg.y, pd = Math.sqrt(pdx * pdx + pdy * pdy), w = (pd - pg.t * 560) / 40, v = Math.exp(-w * w) * (1 - pg.t / 1.6);
+        if (v > .06){
+          vz[i] += v * 60 * dt * 60 * .02;
+          if (v * .95 > e){ e = v * .95; var lj = lut((ssx - bl) / bw * .8 + pg.t * .1); cr[i] = LUT[lj]; cg[i] = LUT[lj + 1]; cb[i] = LUT[lj + 2]; }
+        }
+      }
+      vx[i] = (vx[i] + fx * dt) * damp; vy[i] = (vy[i] + fy * dt) * damp; vz[i] = (vz[i] + fz * dt) * damp;
+      x[i] += vx[i] * dt; y[i] += vy[i] * dt; z[i] += vz[i] * dt;
+      en[i] = e;
+    }
+  }
+
+  /* ---------- Drawing ---------- */
+  function drawScout(){
+    ctx.clearRect(0, 0, W, H);
+    var tr = sc.trail, n = tr.length, i;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (i = 1; i < n; i++){
+      var a = tr[i - 1], b = tr[i], f = i / n, li = lut(b.ph), r = LUT[li] * 255 | 0, g = LUT[li + 1] * 255 | 0, bb = LUT[li + 2] * 255 | 0;
+      ctx.strokeStyle = 'rgba(' + r + ',' + g + ',' + bb + ',' + (f * f * .55).toFixed(3) + ')';
+      ctx.lineWidth = 1 + f * 5;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    var spd = Math.hypot(sc.vx, sc.vy), ph = (performance.now() - T0) / 1000;
+    var gr = ctx.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, 34);
+    gr.addColorStop(0, 'rgba(255,255,255,.32)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sc.x, sc.y, 34, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#F4F4F6'; ctx.beginPath(); ctx.arc(sc.x, sc.y, 6, 0, 6.2832); ctx.fill();
+    var orbit = 13 + Math.min(spd / 45, 7);
+    for (i = 0; i < 4; i++){
+      var ang = ph * 2.4 + i * Math.PI / 2, li2 = lut(i / 4 + .08);
+      ctx.fillStyle = 'rgb(' + (LUT[li2] * 255 | 0) + ',' + (LUT[li2 + 1] * 255 | 0) + ',' + (LUT[li2 + 2] * 255 | 0) + ')';
+      ctx.beginPath(); ctx.arc(sc.x + Math.cos(ang) * orbit, sc.y + Math.sin(ang) * orbit, 2.7, 0, 6.2832); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(244,244,246,.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.arc(sc.x, sc.y, orbit + 7, -ph * 1.4, -ph * 1.4 + 6.2832); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function draw(){
+    var i, o;
+    if (gl){
+      for (i = 0; i < N; i++){ o = i * 7; buf[o] = x[i]; buf[o + 1] = y[i]; buf[o + 2] = z[i]; buf[o + 3] = en[i]; buf[o + 4] = cr[i]; buf[o + 5] = cg[i]; buf[o + 6] = cb[i]; }
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bufferData(gl.ARRAY_BUFFER, buf, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(aLoc.pos); gl.vertexAttribPointer(aLoc.pos, 3, gl.FLOAT, false, 28, 0);
+      gl.enableVertexAttribArray(aLoc.ec); gl.vertexAttribPointer(aLoc.ec, 4, gl.FLOAT, false, 28, 12);
+      gl.uniform2f(uLoc.uRes, W, H); gl.uniform2f(uLoc.uC, cx, cy); gl.uniform2f(uLoc.uRot, rot.x, rot.y);
+      gl.uniform1f(uLoc.uDist, DIST); gl.uniform1f(uLoc.uDpr, DPR); gl.uniform1f(uLoc.uSize, W < 700 ? 1.6 : 1.8);
+      var lf = lineF;
+      if (ecount){
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
+        gl.uniform1f(uLoc.uLine, 1); gl.uniform1f(uLoc.uLF, lf);
+        gl.drawElements(gl.LINES, ecount, gl.UNSIGNED_SHORT, 0);
+      }
+      gl.uniform1f(uLoc.uLine, 0); gl.uniform1f(uLoc.uLF, 1);
+      gl.drawArrays(gl.POINTS, 0, N);
+      drawScout();
+    } else {
+      drawScout();
+      for (i = 0; i < N; i++){
+        var e = en[i];
+        ctx.fillStyle = e > .06 ? 'rgba(' + (cr[i] * 255 | 0) + ',' + (cg[i] * 255 | 0) + ',' + (cb[i] * 255 | 0) + ',' + (.5 + e * .5).toFixed(2) + ')' : 'rgba(150,160,190,.6)';
+        ctx.fillRect(sx[i], sy[i], 1.7, 1.7);
+      }
+    }
+  }
+  function loop(now){
+    var dt = Math.min(.033, (now - last) / 1000); last = now;
+    step(dt, now); draw();
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------- Input ---------- */
+  function hideHint(){ if (!hintGone){ hintGone = true; hint.classList.add('gone'); } }
+  function move(px, py){ mouse.x = px; mouse.y = py; mouse.active = true; mouse.last = performance.now(); }
+  addEventListener('pointermove', function(e){ move(e.clientX, e.clientY); if (!hintGone) setTimeout(hideHint, 3500); });
+  addEventListener('pointerleave', function(){ mouse.active = false; });
+  addEventListener('pointerdown', function(e){
+    if (e.target.closest && e.target.closest('a')) return;
+    move(e.clientX, e.clientY); hideHint(); ping(e.clientX, e.clientY);
+  });
+  addEventListener('keydown', function(e){
+    if (e.key === 'Tab' || e.metaKey || e.ctrlKey) return;
+    hideHint(); var i = (Math.random() * N) | 0; ping(sx[i], sy[i]);
+  });
+  addEventListener('touchend', function(){ setTimeout(function(){ mouse.active = false; }, 1500); });
+  var rt; addEventListener('resize', function(){ clearTimeout(rt); rt = setTimeout(function(){ build(); if (reduce){ step(0.001, performance.now()); draw(); } }, 150); });
+
+  function start(){
+    if (gl) initGL();
+    build(); assembled = true;
+    if (reduce){
+      for (var i = 0; i < N; i++){ x[i] = hx[i]; y[i] = hy[i]; z[i] = hz[i]; }
+      lineF = 1; step(0.001, performance.now()); lineF = 1; draw(); hint.style.display = 'none'; return;
+    }
+    setTimeout(function(){ ping(cx, cy); }, 1500);
+    requestAnimationFrame(function(t){ last = t; loop(t); });
+  }
+  var ready = (document.fonts && document.fonts.load) ? document.fonts.load('700 220px "Bricolage Grotesque"') : Promise.resolve();
+  Promise.race([ready, new Promise(function(r){ setTimeout(r, 1500); })]).then(start, start);
+})();
+</script>
+</body>
+</html>
