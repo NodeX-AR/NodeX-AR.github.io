@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   motion,
   type MotionValue,
@@ -13,10 +13,8 @@ import { PROFILE } from '../data/portfolioData';
 import {
   SIGNATURE_OUTLINE_D,
   SIGNATURE_PEN_STROKES,
-  SIGNATURE_PEN_TIP,
   SIGNATURE_VIEWBOX,
   SIGNATURE_ASPECT,
-  type PenStrokeData,
 } from '../data/signatureData';
 import FluidPortraitOverlay from './FluidPortraitOverlay';
 import HeroContourBackdrop from './HeroContourBackdrop';
@@ -24,31 +22,66 @@ import HeroTextFluidOverlay from './HeroTextFluidOverlay';
 import { Magnetic } from './MagneticCursor';
 
 const PHILOSOPHY_QUOTE =
-  "Work of real consequence is never born of permission; it is forged in necessity. You take the mind’s quiet turbulence, the discipline of the late hours, and the refusal to abandon an unfinished thought, and you shape it until it breathes. Algorithms are blind; machines are indifferent. Only the human drive to build—that stubborn, luminous spark—proves we were ever here.";
+  "Somewhere tonight, someone is staring at a red error at 2 a.m., convinced everyone else just gets it. They don't. Every engineer you admire has felt like a fraud, shipped something they were ashamed of, and broken production at least once. The difference was never talent. They stayed one more hour. So be patient with the beginner you still are \u2014 the bug breaking you tonight is the story you'll tell someone else one day, to keep them going.";
 
-/** Draw one signature stroke as the reveal mask. */
-function PenStroke({
-  stroke,
-  drawProgress,
-}: {
-  stroke: PenStrokeData;
+interface PenStrokeProps {
+  d: string;
+  start: number;
+  end: number;
+  /** mask thickness for this stroke (kept just over the ink width so crossings don't reveal early) */
+  w?: number;
   drawProgress: MotionValue<number>;
-}) {
-  const offset = useTransform(drawProgress, stroke.t, stroke.o);
-  // Hide each stroke until the pen reaches it.
-  const start = stroke.t[0];
+  mode: 'mask' | 'tip';
+}
+
+/**
+ * One pen stroke of the real signature. In `mask` mode it is a fat white stroke inside the
+ * reveal mask (so the true outline only appears where the pen has been); in `tip` mode it is a
+ * short bright dash riding the pen position.
+ */
+// A hand never moves at constant speed: each stroke eases out of the pen-down, runs quick in the
+// middle and settles into the lift. Blended with linear so it never feels like it stalls.
+const penEase = (t: number) => {
+  const s = t * t * t * (t * (t * 6 - 15) + 10);
+  return 0.62 * s + 0.38 * t;
+};
+
+function PenStroke({ d, start, end, w = 10, drawProgress, mode }: PenStrokeProps) {
+  const offset = useTransform(drawProgress, [start, end], [1, 0], { ease: penEase });
+  const tipOffset = useTransform(drawProgress, [start, end], [1, 0.03], { ease: penEase });
+  // round caps would paint a dot at every not-yet-started stroke, so hide each until the pen arrives
   const maskOpacity = useTransform(drawProgress, [start, start + 0.0006], [0, 1]);
+  const tipOpacity = useTransform(
+    drawProgress,
+    [start, start + 0.008, end - 0.004, end + 0.01],
+    [0, 1, 1, 0]
+  );
+
+  if (mode === 'mask') {
+    return (
+      <motion.path
+        d={d}
+        stroke="#fff"
+        strokeWidth={w}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pathLength={1}
+        strokeDasharray="1 1"
+        style={{ strokeDashoffset: offset, opacity: maskOpacity }}
+      />
+    );
+  }
 
   return (
     <motion.path
-      d={stroke.d}
-      stroke="#fff"
-      strokeWidth={stroke.w}
+      d={d}
+      stroke="#FFFFFF"
+      strokeWidth={4.2}
       strokeLinecap="round"
       strokeLinejoin="round"
       pathLength={1}
-      strokeDasharray="1 1"
-      style={{ strokeDashoffset: offset, opacity: maskOpacity }}
+      strokeDasharray="0.03 1"
+      style={{ strokeDashoffset: tipOffset, opacity: tipOpacity }}
     />
   );
 }
@@ -64,21 +97,16 @@ export function AnimatedSignatureSvg({
   settleProgress,
   prefersReducedMotion,
 }: AnimatedSignatureProps) {
-  // Move the gradient with the pen.
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  // Gradient sweep travelling across the signature alongside the pen
   const gradX1 = useTransform(drawProgress, [0, 1], [-110, 120]);
   const gradX2 = useTransform(drawProgress, [0, 1], [250, 600]);
 
-  // Change the signature to white when it settles.
+  // Drawing: radiant moving gradient; once settled at the bottom: crisp white
   const gradientLayerOpacity = useTransform(settleProgress, [0, 0.85], [1, 0]);
   const whiteLayerOpacity = useTransform(settleProgress, [0.08, 0.95], [0, 1]);
-  // Follow the pen path, including lifts.
-  const nibX = useTransform(drawProgress, SIGNATURE_PEN_TIP.t, SIGNATURE_PEN_TIP.x);
-  const nibY = useTransform(drawProgress, SIGNATURE_PEN_TIP.t, SIGNATURE_PEN_TIP.y);
-  const nibDown = useTransform(drawProgress, SIGNATURE_PEN_TIP.t, SIGNATURE_PEN_TIP.o);
-  const nibFade = useTransform(drawProgress, [0, 0.015, 0.975, 0.995], [0, 1, 1, 0]);
-  const nibOpacity = useTransform([nibDown, nibFade], ([a, b]: number[]) => a * b);
-  // Finish thin tails as the pen lifts.
-  const fullReveal = useTransform(drawProgress, [0.98, 1], [0, 1]);
+  // Guarantees every hair-thin tail is fully inked when the pen lifts
+  const fullReveal = useTransform(drawProgress, [0.965, 1], [0, 1]);
 
   if (prefersReducedMotion) {
     return (
@@ -103,7 +131,7 @@ export function AnimatedSignatureSvg({
     >
       <defs>
         <motion.linearGradient
-          id="sig-sweeping-grad"
+          id={`${uid}-grad`}
           x1={gradX1}
           y1="10"
           x2={gradX2}
@@ -116,49 +144,50 @@ export function AnimatedSignatureSvg({
           <stop offset="100%" stopColor="#34A853" />
         </motion.linearGradient>
 
-        <mask
-          id="sig-pen-mask"
-          maskUnits="userSpaceOnUse"
-          x="-20"
-          y="-20"
-          width="512"
-          height="260"
-        >
-          {SIGNATURE_PEN_STROKES.map((st, i) => (
-            <PenStroke key={`m-${i}`} stroke={st} drawProgress={drawProgress} />
-          ))}
-          <motion.rect
-            x="-20"
-            y="-20"
-            width="512"
-            height="260"
-            fill="#fff"
-            style={{ opacity: fullReveal }}
-          />
-        </mask>
+        <path id={`${uid}-ink`} d={SIGNATURE_OUTLINE_D} fillRule="evenodd" />
+
+        {/*
+          Every stroke owns only the ink nearest to its own pen line (its "cell"), and is revealed by its own
+          pen mask. Where two strokes cross, a stroke can therefore never show a bit of the other one early.
+        */}
+        {SIGNATURE_PEN_STROKES.map((st, i) => (
+          <clipPath key={`c-${i}`} id={`${uid}-c${i}`} clipPathUnits="userSpaceOnUse">
+            <path d={st.cell} clipRule="evenodd" />
+          </clipPath>
+        ))}
+        {SIGNATURE_PEN_STROKES.map((st, i) => (
+          <mask key={`m-${i}`} id={`${uid}-m${i}`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="512" height="260">
+            <PenStroke d={st.d} start={st.start} end={st.end} w={st.w} drawProgress={drawProgress} mode="mask" />
+          </mask>
+        ))}
       </defs>
 
+      {/* Drawing layer: real signature in the sweeping Google gradient + incandescent pen tip */}
       <motion.g style={{ opacity: gradientLayerOpacity }}>
-        <path
-          d={SIGNATURE_OUTLINE_D}
-          fill="url(#sig-sweeping-grad)"
-          fillRule="evenodd"
-          mask="url(#sig-pen-mask)"
-        />
-        <motion.g style={{ x: nibX, y: nibY, opacity: nibOpacity }}>
-          <circle r={9} fill="#FFFFFF" opacity={0.16} />
-          <circle r={4.2} fill="#FFFFFF" opacity={0.35} />
-          <circle r={2.1} fill="#FFFFFF" />
+        {SIGNATURE_PEN_STROKES.map((st, i) => (
+          <g key={`g-${i}`} clipPath={`url(#${uid}-c${i})`}>
+            <use href={`#${uid}-ink`} fill={`url(#${uid}-grad)`} mask={`url(#${uid}-m${i})`} />
+          </g>
+        ))}
+        {/* hair-thin leftovers: the whole signature fades in as the pen lifts */}
+        <motion.g style={{ opacity: fullReveal }}>
+          <use href={`#${uid}-ink`} fill={`url(#${uid}-grad)`} />
         </motion.g>
+        {SIGNATURE_PEN_STROKES.map((st, i) => (
+          <PenStroke key={`t-${i}`} d={st.d} start={st.start} end={st.end} drawProgress={drawProgress} mode="tip" />
+        ))}
       </motion.g>
 
+      {/* Final pure white ink (fades in as the signature docks into its resting slot) */}
       <motion.g style={{ opacity: whiteLayerOpacity }}>
-        <path
-          d={SIGNATURE_OUTLINE_D}
-          fill="#F4F4F6"
-          fillRule="evenodd"
-          mask="url(#sig-pen-mask)"
-        />
+        {SIGNATURE_PEN_STROKES.map((st, i) => (
+          <g key={`w-${i}`} clipPath={`url(#${uid}-c${i})`}>
+            <use href={`#${uid}-ink`} fill="#F4F4F6" mask={`url(#${uid}-m${i})`} />
+          </g>
+        ))}
+        <motion.g style={{ opacity: fullReveal }}>
+          <use href={`#${uid}-ink`} fill="#F4F4F6" />
+        </motion.g>
       </motion.g>
     </svg>
   );
@@ -218,7 +247,14 @@ export default function ClosingProfileSection() {
     };
   }, [measureGeometry]);
 
-  // Scroll draws, docks, then settles the signature.
+  // =========================================================================
+  // SCROLL CHOREOGRAPHY (h-[400svh], offset: ['start end', 'end end']):
+  // 0.00..0.18 -> Animated celestial/contour backdrop opens smoothly around center canvas.
+  // 0.18..0.58 -> Closing page stays 100% hidden while gradient signature draws stroke-by-stroke.
+  // 0.58..0.80 -> Signature shrinks & glides down into resting slot under "— Faithfully / Aswanth R",
+  //               morphing seamlessly from vibrant gradient to crisp white while full-bleed page reveals!
+  // 0.80..1.00 -> Completed full-bleed Hero-mirror page holds cleanly interactive.
+  // =========================================================================
   const { scrollYProgress: stageRaw } = useScroll({
     target: stageRef,
     offset: ['start end', 'end end'],
@@ -241,7 +277,7 @@ export default function ClosingProfileSection() {
   const sigY = useTransform(stageSmooth, [0.6, 0.8], [0, sigTarget.dy]);
   const sigScale = useTransform(stageSmooth, [0.6, 0.8], [1, sigTarget.scale]);
 
-  // Show the aura while the signature draws.
+  // Animated stage aura & nib spotlight active behind center signature while drawing
   const preludeBgOpacity = useTransform(
     stageSmooth,
     [0.06, 0.18, 0.59, 0.76],
@@ -256,7 +292,7 @@ export default function ClosingProfileSection() {
     [0, 0.58, 0.58, 0]
   );
 
-  // Keep the page hidden until drawing ends.
+  // Page stays hidden until signature finishes drawing (0.60)
   const cardOpacity = useTransform(stageSmooth, [0.6, 0.8], [0, 1]);
   const quoteY = useTransform(stageSmooth, [0.6, 0.82], [16, 0]);
 
@@ -269,14 +305,17 @@ export default function ClosingProfileSection() {
         <HeroContourBackdrop cardRef={cardRef} />
       </div>
 
+      {/* Dynamic WebGL Fluid Overlay painting Philosophy Quote in live Google spectrum */}
       <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden mix-blend-multiply">
         <HeroTextFluidOverlay textColRef={textColRef} cardRef={cardRef} />
       </div>
 
+      {/* Full-Screen 50/50 Split Matching Page 1 Edge-to-Edge */}
       <div className="relative z-10 flex h-full w-full flex-col md:flex-row">
+        {/* LEFT HALF (top on mobile): Philosophy Quote + Faithfully / Aswanth R / Pure White Sign */}
         <div
           ref={textColRef}
-          className="relative z-10 flex w-full shrink-0 flex-col justify-center px-7 pt-[clamp(40px,10svh,92px)] pb-2 sm:px-12 md:h-full md:w-[50%] md:py-12 md:pl-14 lg:pl-24 md:pr-6"
+          className="relative z-10 flex w-full shrink-0 flex-col justify-center px-7 pt-7 pb-2 sm:px-12 sm:pt-10 md:h-full md:w-[50%] md:py-12 md:pl-14 lg:pl-24 md:pr-6"
         >
           <motion.div
             style={prefersReducedMotion ? undefined : { y: quoteY }}
@@ -307,6 +346,7 @@ export default function ClosingProfileSection() {
                 {PROFILE.name}
               </p>
 
+              {/* Target resting box where the animated signature lands cleanly in pure white */}
               <div
                 ref={sigSlotRef}
                 className="mt-1.5 h-[49px] w-[106px] sm:mt-2 sm:h-[63px] sm:w-[136px]"
@@ -323,8 +363,9 @@ export default function ClosingProfileSection() {
           </motion.div>
         </div>
 
+        {/* RIGHT HALF (bottom on mobile): Full-bleed blended portrait with longer liquid splashes */}
         <div className="relative flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none">
-          <div className="absolute inset-0 flex items-center justify-center md:block md:h-full md:w-full [container-type:size]">
+          <div className="absolute inset-0 flex items-start justify-center pt-1 md:block md:h-full md:w-full md:pt-0 [container-type:size]">
             {!imageError ? (
               <div
                 ref={portraitBoxRef}
@@ -386,6 +427,7 @@ export default function ClosingProfileSection() {
           ref={stickyFrameRef}
           className="sticky top-0 flex h-[100svh] w-full items-stretch justify-center overflow-hidden"
         >
+          {/* Shared Full-Bleed Generative Topographic Contour Canvas */}
           <div
             className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#050507]"
             aria-hidden="true"
@@ -393,11 +435,13 @@ export default function ClosingProfileSection() {
             <HeroContourBackdrop cardRef={stickyFrameRef} />
           </div>
 
+          {/* Animated Orbital Sweep & Nib Aurora Behind Center Signature Drawing Prelude */}
           <motion.div
             style={{ opacity: preludeBgOpacity }}
             className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
             aria-hidden="true"
           >
+            {/* Ambient Swirling Celestial Conic Sweep */}
             <motion.div
               style={{ rotate: preludeRingRotate }}
               className="absolute left-1/2 top-1/2 h-[min(86vw,640px)] w-[min(86vw,640px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/[0.06]"
@@ -420,6 +464,7 @@ export default function ClosingProfileSection() {
               className="absolute left-1/2 top-1/2 h-[min(60vw,440px)] w-[min(60vw,440px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-white/[0.09]"
             />
 
+            {/* Soft Nib Aurora Sweeping Along With the Gradient Pen Tip */}
             <motion.div
               style={{ x: nibHaloX, opacity: nibHaloOpacity }}
               className="absolute left-1/2 top-1/2 h-[360px] w-[460px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[96px]"
@@ -434,6 +479,7 @@ export default function ClosingProfileSection() {
             </motion.div>
           </motion.div>
 
+          {/* Full-Bleed Closing Page — Hidden until signature finishes drawing */}
           <motion.div
             style={{ opacity: cardOpacity }}
             className={`flex h-full w-full items-stretch justify-center will-change-[opacity] ${
@@ -443,6 +489,7 @@ export default function ClosingProfileSection() {
             {closingContent}
           </motion.div>
 
+          {/* Animated Scroll-Drawn Signature: sweeps radiant gradient + nib flare -> cools to pure white at bottom */}
           <motion.div
             style={{
               width: sigTarget.baseW,
