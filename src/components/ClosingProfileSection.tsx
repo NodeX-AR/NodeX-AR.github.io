@@ -437,12 +437,12 @@ export default function ClosingProfileSection() {
         </div>
 
         {/* RIGHT HALF (bottom on mobile): Full-bleed blended portrait matching Page 1 */}
-        <div className="relative z-10 -mt-3 sm:-mt-4 md:mt-0 flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none">
-          <div className="absolute inset-0">
+        <div className="relative z-10 flex-1 min-h-0 w-full overflow-hidden md:h-full md:w-[50%] md:flex-none">
+          <div className="closing-portrait-mask-y absolute inset-0">
             {!imageError ? (
               <div
                 ref={portraitBoxRef}
-                className="closing-portrait-mask relative h-full w-full"
+                className="closing-portrait-mask-x relative h-full w-full"
               >
                 <img
                   src={PROFILE.portraitSrc}
@@ -464,23 +464,15 @@ export default function ClosingProfileSection() {
                   aria-hidden="true"
                 />
                 <div
-                  className="closing-top-blur-mask pointer-events-none absolute inset-x-0 top-0 z-20 h-[22%] backdrop-blur-lg md:hidden"
+                  className="pointer-events-none absolute inset-0 z-20 bg-[radial-gradient(ellipse_78%_76%_at_50%_46%,transparent_48%,rgba(5,5,7,0.55)_76%,#050507_100%)] md:hidden"
                   aria-hidden="true"
                 />
                 <div
-                  className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[26%] bg-gradient-to-b from-[#050507] via-[#050507]/65 to-transparent md:hidden"
+                  className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[18%] bg-gradient-to-b from-[#050507] via-[#050507]/50 to-transparent md:hidden"
                   aria-hidden="true"
                 />
                 <div
-                  className="pointer-events-none absolute inset-y-0 left-0 z-20 w-[18%] bg-gradient-to-r from-[#050507] via-[#050507]/55 to-transparent md:hidden"
-                  aria-hidden="true"
-                />
-                <div
-                  className="pointer-events-none absolute inset-y-0 right-0 z-20 w-[18%] bg-gradient-to-l from-[#050507] via-[#050507]/55 to-transparent md:hidden"
-                  aria-hidden="true"
-                />
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[24%] bg-gradient-to-t from-[#050507] via-[#050507]/65 to-transparent"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[26%] bg-gradient-to-t from-[#050507] via-[#050507]/65 to-transparent"
                   aria-hidden="true"
                 />
               </div>
