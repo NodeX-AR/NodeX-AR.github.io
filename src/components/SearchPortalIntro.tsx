@@ -7,6 +7,8 @@ interface SearchPortalIntroProps {
 }
 
 const TARGET_QUERY = 'Aswanth R';
+
+// Timeline (seconds)
 const T = {
   dots0: 0.1,
   dots1: 0.72,
@@ -61,6 +63,8 @@ interface Layout {
   iconY: number;
   lensX: number;
   lensY: number;
+  btn: { x: number; y: number; w: number; h: number };
+  lab: { x: number; y: number; w: number; h: number };
   keys: CamKey[];
 }
 
@@ -84,10 +88,20 @@ export default function SearchPortalIntro({ onComplete, onZoomStart }: SearchPor
   const measureRef = useRef<HTMLSpanElement | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const btnRingRef = useRef<HTMLSpanElement | null>(null);
-  const iconRef = useRef<SVGSVGElement | null>(null);
+  const iconRef = useRef<HTMLSpanElement | null>(null);
+  const labelRef = useRef<HTMLSpanElement | null>(null);
+  const rigLensRef = useRef<HTMLSpanElement | null>(null);
+  const sceneBarRef = useRef<HTMLDivElement | null>(null);
+  const sceneBarInRef = useRef<HTMLDivElement | null>(null);
+  const scenePillRef = useRef<HTMLDivElement | null>(null);
+  const scenePillInRef = useRef<HTMLDivElement | null>(null);
+  const sceneLabelRef = useRef<HTMLSpanElement | null>(null);
   const rippleRef = useRef<HTMLSpanElement | null>(null);
   const cursorRef = useRef<HTMLDivElement | null>(null);
   const lensRef = useRef<HTMLDivElement | null>(null);
+  const lensInnerRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<HTMLDivElement | null>(null);
+  const sceneIconRef = useRef<SVGSVGElement | null>(null);
   const ringRefs = useRef<Array<HTMLDivElement | null>>([]);
   const streakRef = useRef<HTMLDivElement | null>(null);
   const coreRef = useRef<HTMLDivElement | null>(null);
@@ -119,32 +133,44 @@ export default function SearchPortalIntro({ onComplete, onZoomStart }: SearchPor
     const icon = iconRef.current;
     const logo = logoRef.current;
     const meas = measureRef.current;
-    if (!rig || !stage || !bar || !text || !icon || !logo || !meas) return;
+    if (!rig || !stage || !bar || !text || !icon || !logo || !meas || !btnRef.current || !labelRef.current) return;
 
-    const prev = rig.style.transform;
-    rig.style.transform = 'none';
-    const sr = stage.getBoundingClientRect();
-    const br = bar.getBoundingClientRect();
-    const lr = logo.getBoundingClientRect();
-    const tr = text.getBoundingClientRect();
-    const ir = icon.getBoundingClientRect();
-    const textW = meas.getBoundingClientRect().width;
-    rig.style.transform = prev;
+    // Transform-independent layout: offsetLeft/Top ignore every CSS transform (tilt, zoom, the bar's reveal
+    // animation, hover scale), so a resize mid-animation can never skew the measured anchors.
+    const pos = (el: HTMLElement) => {
+      let x = 0;
+      let y = 0;
+      let n: HTMLElement | null = el;
+      while (n && n !== stage) {
+        x += n.offsetLeft;
+        y += n.offsetTop;
+        n = n.offsetParent as HTMLElement | null;
+      }
+      return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+    };
+    const sr = { width: stage.offsetWidth, height: stage.offsetHeight };
+    const br = pos(bar);
+    const lr = pos(logo);
+    const tr = pos(text);
+    const ir = pos(icon);
+    const bt = pos(btnRef.current as HTMLElement);
+    const lb = pos(labelRef.current as HTMLElement);
+    const textW = meas.offsetWidth;
 
     const vw = window.innerWidth;
     const stageW = sr.width;
     const stageH = sr.height;
     const cx = stageW / 2;
-    const logoCy = lr.top - sr.top + lr.height / 2;
-    const barLeft = br.left - sr.left;
-    const barTop = br.top - sr.top;
-    const barCy = barTop + br.height / 2;
-    const textX0 = tr.left - sr.left;
-    const iconX = ir.left - sr.left + ir.width / 2;
-    const iconY = ir.top - sr.top + ir.height / 2;
+    const logoCy = lr.y + lr.h / 2;
+    const barLeft = br.x;
+    const barTop = br.y;
+    const barCy = barTop + br.h / 2;
+    const textX0 = tr.x;
+    const iconX = ir.x + ir.w / 2;
+    const iconY = ir.y + ir.h / 2;
     // centre of the magnifier's circle (cx 10.5, cy 10.5 in a 24-unit viewBox)
-    const lensX = ir.left - sr.left + ir.width * (10.5 / 24);
-    const lensY = ir.top - sr.top + ir.height * (10.5 / 24);
+    const lensX = ir.x + ir.w * (10.5 / 24);
+    const lensY = ir.y + ir.h * (10.5 / 24);
     const sType = Math.min(3.3, Math.max(2, vw / 340));
     const stageCy = stageH / 2;
 
@@ -154,32 +180,28 @@ export default function SearchPortalIntro({ onComplete, onZoomStart }: SearchPor
       { t: T.zoomIn + 0.25, fx: textX0 + 52, fy: barCy, s: sType, ry: 0, rx: 0 },
       { t: T.typeHold, fx: textX0 + textW + 110, fy: barCy, s: sType, ry: 0, rx: 0, e: easeInOutSine },
       { t: T.zoomOut, fx: cx, fy: barCy - 6, s: 1.0, ry: 0, rx: 0 },
-      { t: T.tilt + 0.55, fx: cx + br.width * 0.14, fy: barCy, s: 1.12, ry: -30, rx: 7 },
-      { t: T.click, fx: lensX, fy: lensY, s: 2.6, ry: -18, rx: 4 },
-      { t: T.dive0, fx: lensX, fy: lensY, s: 2.6, ry: -18, rx: 4 },
+      { t: T.tilt + 0.55, fx: cx + br.w * 0.14, fy: barCy, s: 1.12, ry: -30, rx: 7 },
+      { t: T.click, fx: lensX, fy: lensY, s: 2.6, ry: 0, rx: 0 },
+      { t: T.dive0, fx: lensX, fy: lensY, s: 2.6, ry: 0, rx: 0 },
       { t: T.end, fx: lensX, fy: lensY, s: 600, ry: 0, rx: 0, e: easeInDive },
     ];
 
-    if (lensRef.current) {
-      // 400px tunnel disc scaled to the lens' real size (8px) so the camera zoom grows it naturally
-      lensRef.current.style.left = `${lensX - 200}px`;
-      lensRef.current.style.top = `${lensY - 200}px`;
-      lensRef.current.style.transform = `scale(${(ir.width * 0.5) / 400})`;
-    }
     layoutRef.current = {
       stageW,
       stageH,
       logoCy,
       barLeft,
       barTop,
-      barW: br.width,
-      barH: br.height,
+      barW: br.w,
+      barH: br.h,
       textX0,
       textW,
       iconX,
       iconY,
       lensX,
       lensY,
+      btn: { x: bt.x, y: bt.y, w: bt.w, h: bt.h },
+      lab: { x: lb.x, y: lb.y, w: lb.w, h: lb.h },
       keys,
     };
   }, []);
@@ -331,9 +353,64 @@ export default function SearchPortalIntro({ onComplete, onZoomStart }: SearchPor
             `scale(${cam.s}) translate(${-cam.fx}px,${-cam.fy}px)`;
         }
 
-        /* ---------- Tunnel: lives INSIDE the search icon's lens and grows as the camera falls into it ---------- */
+        /* ---------- Hand-over + tunnel (screen space, sized in real pixels every frame) ---------- */
         const d = clamp01((t - T.dive0) / (T.end - T.dive0));
-        if (lensRef.current) lensRef.current.style.opacity = String(easeInOut(clamp01((d - 0.02) / 0.22)));
+        // Hand over from the camera rig to the crisp screen-space scene once the zoom is deep enough
+        const sNow = cam ? cam.s : 1;
+        const handover = easeInOut(clamp01((Math.log(sNow) - Math.log(10)) / (Math.log(13) - Math.log(10))));
+        if (rigLensRef.current) rigLensRef.current.style.opacity = String(easeInOut(clamp01((t - T.click - 0.1) / 0.35)));
+        if (sceneRef.current) sceneRef.current.style.opacity = String(handover);
+        if (rigRef.current) rigRef.current.style.visibility = handover >= 1 ? 'hidden' : 'visible';
+        if (cam && handover > 0 && lensRef.current && lensInnerRef.current && sceneIconRef.current) {
+          const sc = cam.s;
+          const W = 16 * sc; // on-screen size of the 16px icon
+          const D = W / 2; // lens diameter (12 of 24 icon units)
+          const cx0 = vw / 2;
+          const cy0 = vh / 2;
+          const ic = sceneIconRef.current;
+          ic.style.width = `${W}px`;
+          ic.style.height = `${W}px`;
+          ic.style.left = `${cx0 - W * (10.5 / 24)}px`;
+          ic.style.top = `${cy0 - W * (10.5 / 24)}px`;
+          const lens = lensRef.current;
+          lens.style.width = `${D}px`;
+          lens.style.height = `${D}px`;
+          lens.style.left = `${cx0 - D / 2}px`;
+          lens.style.top = `${cy0 - D / 2}px`;
+          lensInnerRef.current.style.transform = `scale(${D / 400})`;
+          // Pill + bar replica at true pixel size (dropped once they're far off-screen)
+          const near = sc < 45;
+          const place = (el: HTMLElement | null, x: number, y: number, w: number, h: number) => {
+            if (!el) return;
+            el.style.display = near ? 'block' : 'none';
+            if (!near) return;
+            el.style.left = `${cx0 + (x - L.lensX) * sc}px`;
+            el.style.top = `${cy0 + (y - L.lensY) * sc}px`;
+            el.style.width = `${w * sc}px`;
+            el.style.height = `${h * sc}px`;
+          };
+          place(sceneBarRef.current, L.barLeft, L.barTop, L.barW, L.barH);
+          place(scenePillRef.current, L.btn.x, L.btn.y, L.btn.w, L.btn.h);
+          if (near) {
+            const bi = sceneBarInRef.current;
+            const pi = scenePillInRef.current;
+            if (bi) {
+              const o = 1.5 * sc;
+              bi.style.inset = `${o}px`;
+            }
+            if (pi) pi.style.inset = `${1.5 * sc}px`;
+            const lab = sceneLabelRef.current;
+            if (lab) {
+              lab.style.fontSize = `${13 * sc}px`;
+              lab.style.lineHeight = `${L.lab.h * sc}px`;
+              lab.style.left = `${cx0 + (L.lab.x - L.lensX) * sc}px`;
+              lab.style.top = `${cy0 + (L.lab.y - L.lensY) * sc}px`;
+              lab.style.display = 'block';
+            }
+          } else if (sceneLabelRef.current) {
+            sceneLabelRef.current.style.display = 'none';
+          }
+        }
         ringRefs.current.forEach((el, i) => {
           if (!el) return;
           const q = (((t - T.dive0) * 0.9 + i / 6) % 1 + 1) % 1; // endless forward motion
@@ -498,23 +575,37 @@ export default function SearchPortalIntro({ onComplete, onZoomStart }: SearchPor
                       aria-hidden="true"
                     />
                     <span className="relative z-10 flex h-full items-center gap-1.5 rounded-full bg-[#1E212B] px-3.5">
-                      <svg
-                        ref={iconRef}
-                        viewBox="0 0 24 24"
-                        shapeRendering="geometricPrecision"
-                        className="h-[16px] w-[16px]"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <circle cx="10.5" cy="10.5" r="6" />
-                        <path d="m15 15 4.5 4.5" />
-                        <path d="M17.5 3.5v3M16 5h3" strokeWidth="1.8" className="text-[#8AB4F8]" />
-                      </svg>
-                      <span className="whitespace-nowrap">AI Mode</span>
+                      <span ref={iconRef} className="relative inline-block h-[16px] w-[16px] shrink-0">
+                        <svg
+                          viewBox="0 0 24 24"
+                          shapeRendering="geometricPrecision"
+                          className="h-full w-full"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <circle cx="10.5" cy="10.5" r="6" />
+                          <path d="m15 15 4.5 4.5" />
+                          <path d="M17.5 3.5v3M16 5h3" strokeWidth="1.8" className="text-[#8AB4F8]" />
+                        </svg>
+                        <span
+                          ref={rigLensRef}
+                          className="pointer-events-none absolute rounded-full"
+                          style={{
+                            opacity: 0,
+                            width: 8,
+                            height: 8,
+                            left: 3,
+                            top: 3,
+                            background: 'radial-gradient(circle, #cfe0ff 0%, #4285F4 30%, #0a1a3a 62%, #05070f 100%)',
+                          }}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span ref={labelRef} className="whitespace-nowrap">AI Mode</span>
                     </span>
                     <span
                       ref={rippleRef}
@@ -539,48 +630,67 @@ export default function SearchPortalIntro({ onComplete, onZoomStart }: SearchPor
               <path d="M3.5 2.5L23.5 14.8L14.2 16.9L19.1 25.6L15.6 27.5L10.7 18.8L3.5 24.4V2.5Z" fill="#FFFFFF" stroke="#202124" strokeWidth="2.2" strokeLinejoin="round" />
             </svg>
           </div>
+        </div>
+      </div>
 
-          {/* ---- Tunnel disc: sits exactly over the magnifier's circle ---- */}
+      {/* ---- Dive scene (screen space). The camera hands over to this once the button fills the view, so the
+           icon + tunnel are re-drawn at their true pixel size every frame and never go soft or pixelated. ---- */}
+      <div ref={sceneRef} className="pointer-events-none absolute inset-0 z-30" style={{ opacity: 0, background: '#06070B' }} aria-hidden="true">
+        <div ref={sceneBarRef} className="absolute rounded-full" style={{ background: 'conic-gradient(from 200deg at 50% 50%, #4285F4, #EA4335, #FBBC05, #34A853, #4285F4)' }}>
+          <div ref={sceneBarInRef} className="absolute rounded-full bg-[#14161D]" />
+        </div>
+        <div ref={scenePillRef} className="absolute rounded-full" style={{ background: 'linear-gradient(125deg, #4285F4 0%, #EA4335 35%, #FBBC05 70%, #34A853 100%)' }}>
+          <div ref={scenePillInRef} className="absolute rounded-full bg-[#1E212B]" />
+        </div>
+        <span ref={sceneLabelRef} className="absolute font-medium whitespace-nowrap text-[#E8EAED]">AI Mode</span>
+        <div ref={lensRef} className="absolute overflow-hidden rounded-full" style={{ background: 'radial-gradient(circle, #0a1a3a 0%, #070d1f 55%, #05070f 100%)' }}>
+          <div ref={lensInnerRef} className="absolute top-0 left-0 h-[400px] w-[400px]" style={{ transformOrigin: '0 0' }}>
           <div
-            ref={lensRef}
-            className="pointer-events-none absolute z-30 h-[400px] w-[400px] overflow-hidden rounded-full"
+            ref={streakRef}
+            className="absolute top-1/2 left-1/2 h-[900px] w-[900px] rounded-full"
             style={{
-              opacity: 0,
-              transformOrigin: '50% 50%',
-              background: 'radial-gradient(circle, #0a1a3a 0%, #070d1f 55%, #05070f 100%)',
+              background:
+                'repeating-conic-gradient(from 0deg, rgba(138,180,248,0) 0deg 7deg, rgba(138,180,248,0.30) 7deg 8deg, rgba(234,67,53,0) 8deg 15deg, rgba(251,188,5,0.20) 15deg 16deg, rgba(52,168,83,0) 16deg 24deg)',
+              WebkitMaskImage: 'radial-gradient(circle, transparent 8%, #000 40%, transparent 70%)',
+              maskImage: 'radial-gradient(circle, transparent 8%, #000 40%, transparent 70%)',
             }}
-            aria-hidden="true"
-          >
+          />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
             <div
-              ref={streakRef}
-              className="absolute top-1/2 left-1/2 h-[900px] w-[900px] rounded-full"
+              key={i}
+              ref={(el) => {
+                ringRefs.current[i] = el;
+              }}
+              className="absolute top-1/2 left-1/2 h-[400px] w-[400px] rounded-full"
               style={{
-                background:
-                  'repeating-conic-gradient(from 0deg, rgba(138,180,248,0) 0deg 7deg, rgba(138,180,248,0.30) 7deg 8deg, rgba(234,67,53,0) 8deg 15deg, rgba(251,188,5,0.20) 15deg 16deg, rgba(52,168,83,0) 16deg 24deg)',
-                WebkitMaskImage: 'radial-gradient(circle, transparent 8%, #000 40%, transparent 70%)',
-                maskImage: 'radial-gradient(circle, transparent 8%, #000 40%, transparent 70%)',
+                border: `5px solid ${GOOGLE[i % 4]}`,
+                boxShadow: `0 0 40px ${GOOGLE[i % 4]}99, inset 0 0 40px ${GOOGLE[i % 4]}55`,
               }}
             />
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                ref={(el) => {
-                  ringRefs.current[i] = el;
-                }}
-                className="absolute top-1/2 left-1/2 h-[400px] w-[400px] rounded-full"
-                style={{
-                  border: `5px solid ${GOOGLE[i % 4]}`,
-                  boxShadow: `0 0 40px ${GOOGLE[i % 4]}99, inset 0 0 40px ${GOOGLE[i % 4]}55`,
-                }}
-              />
-            ))}
-            <div
-              ref={coreRef}
-              className="absolute top-1/2 left-1/2 h-[400px] w-[400px] rounded-full"
-              style={{ background: 'radial-gradient(circle, rgba(190,215,255,0.9) 0%, rgba(66,133,244,0.45) 35%, rgba(66,133,244,0) 70%)' }}
-            />
+          ))}
+          <div
+            ref={coreRef}
+            className="absolute top-1/2 left-1/2 h-[400px] w-[400px] rounded-full"
+            style={{ background: 'radial-gradient(circle, rgba(190,215,255,0.9) 0%, rgba(66,133,244,0.45) 35%, rgba(66,133,244,0) 70%)' }}
+          />
+
           </div>
         </div>
+        <svg
+          ref={sceneIconRef}
+          viewBox="0 0 24 24"
+          shapeRendering="geometricPrecision"
+          className="absolute text-[#E8EAED]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="10.5" cy="10.5" r="6" />
+          <path d="m15 15 4.5 4.5" />
+          <path d="M17.5 3.5v3M16 5h3" strokeWidth="1.8" className="text-[#8AB4F8]" />
+        </svg>
       </div>
 
     </div>
