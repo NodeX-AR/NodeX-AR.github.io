@@ -12,4 +12,4 @@ predictions <- knn(train = train_data[, -5],
 results <- data.frame(Actual = test_data[, 5], Predicted = predictions)
 print(results)
 accuracy <- sum(predictions == test_data[, 5]) / length(predictions)
-print("Accuracy:", accuracy, "\n")
+print(paste("Accuracy:", accuracy, "\n"))
