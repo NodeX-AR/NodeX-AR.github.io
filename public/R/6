@@ -1,15 +1,9 @@
-library(class)
-data(iris)
-small_sample <- iris[1:10, ]
-set.seed(123)
-train_data <- small_sample[1:7, ] 
-test_data <- small_sample[8:10, ]  
-predictions <- knn(train = train_data[, -5],
-                   test = test_data[, -5],
-                   cl = train_data[, 5],
-                   k = 3)
+library(rpart)       
+library(rpart.plot)  
+data(PlantGrowth)  
+PlantGrowth$group <- as.factor(PlantGrowth$group)
+decision_tree <- rpart(weight ~ group, data = PlantGrowth)
 
-results <- data.frame(Actual = test_data[, 5], Predicted = predictions)
-print(results)
-accuracy <- sum(predictions == test_data[, 5]) / length(predictions)
-cat("Accuracy:", accuracy, "\n")
+rpart.plot(decision_tree, 
+           main = "Decision Tree for Plant Growth", 
+           extra = 101) 
