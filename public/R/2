@@ -1,0 +1,18 @@
+ratings <- c(8, 9, 7, 10, 6, 8, 9, 5, 7, 10, 6, 8, 9, 7, 10, 8, 5, 9, 6, 10)
+mean_ratings <- mean(ratings)
+median_ratings <- median(ratings)
+get_mode <- function(v) {
+  uniq_v <- unique(v)  
+  uniq_v[which.max(tabulate(match(v, uniq_v)))]  
+}
+mode_ratings <- get_mode(ratings)
+print(paste("Mean Rating:", mean_ratings))
+print(paste("Median Rating:", median_ratings))
+print(paste("Mode Rating:", mode_ratings))
+
+dotchart(ratings, 
+         main = "Dot Plot of Customer Ratings for New Shoe Model", 
+         xlab = "Ratings", 
+         ylab = "Frequency", 
+         pch = 19,
+        col = "darkblue") 
