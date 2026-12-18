@@ -1,0 +1,15 @@
+library(class)
+data(iris)
+small_sample <- iris[1:10, ]
+set.seed(123)
+train_data <- small_sample[1:7, ] 
+test_data <- small_sample[8:10, ]  
+predictions <- knn(train = train_data[, -5],
+                   test = test_data[, -5],
+                   cl = train_data[, 5],
+                   k = 3)
+
+results <- data.frame(Actual = test_data[, 5], Predicted = predictions)
+print(results)
+accuracy <- sum(predictions == test_data[, 5]) / length(predictions)
+print("Accuracy:", accuracy, "\n")
