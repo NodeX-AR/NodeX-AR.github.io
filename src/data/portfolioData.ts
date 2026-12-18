@@ -287,7 +287,7 @@ export const ACHIEVEMENTS: AchievementEntry[] = [
     category: 'Creative Release',
     title: 'Released "Still Sounds Like You"',
     detail:
-      'Released the AI-assisted lo-fi music track "Still Sounds Like You" on YouTube.',
+      'Released the lo-fi music track "Still Sounds Like You" on YouTube.',
     highlight: 'YouTube Release',
   },
   {
@@ -410,17 +410,17 @@ export const CASE_STUDIES: CaseStudy[] = [
     role: 'Creator & Maintainer',
     art: 'pytml',
     featured: true,
-    shortDesc: '15KB lightweight PyScript alternative running Python in HTML with one tag.',
+    shortDesc: '175KB lightweight PyScript alternative running Python in HTML with one tag.',
     summary:
-      'A 15KB lightweight PyScript alternative that executes native Python directly inside HTML script tags, evolving into v2.6.0 with Pyodide & pytml.game.',
+      'A 175KB lightweight PyScript alternative that executes native Python directly inside HTML script tags, evolving into v2.7.0 with Pyodide & pytml.game.',
     challenge:
       'Bringing Python to standard web pages historically required server backends or multi-megabyte client framework bundles.',
     outcome:
       'Shipped Pytml with zero-config HTML integration, helper modules injected at startup, and published research benchmarks (Zenodo DOI: 10.5281/zenodo.20786716).',
     metrics: [
-      { label: 'Footprint', value: '15 KB' },
-      { label: 'Stars', value: '29 Stars' },
-      { label: 'Release', value: 'v2.6.0' },
+      { label: 'Footprint', value: '175 KB' },
+      { label: 'Stars', value: '53 Stars' },
+      { label: 'Release', value: 'v2.7.0' },
     ],
     stack: ['HTML', 'Python', 'Pyodide', 'WebAssembly'],
     externalLabel: 'Inspect Pytml on GitHub',
