@@ -1,0 +1,9 @@
+library(rpart)       
+library(rpart.plot)  
+data(iris)         
+decision_tree <- rpart(Species ~ ., data = iris, method = "class")
+
+rpart.plot(decision_tree, 
+           main = "Decision Tree for Iris Dataset", 
+           extra = 104) 
+
