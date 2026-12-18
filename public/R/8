@@ -1,0 +1,13 @@
+data(mtcars)
+linear_model <- lm(mpg ~ wt, data = mtcars)
+intercept <- coef(linear_model)[1]
+slope <- coef(linear_model)[2]
+cat("Regression Formula: mpg =", round(intercept, 2), "+", round(slope, 2), "* wt\n")
+
+plot(mtcars$wt, mtcars$mpg, 
+     main = "Miles Per Gallon vs. Weight of Car", 
+     xlab = "Weight of Car (wt)", 
+     ylab = "Miles Per Gallon (mpg)",
+     pch = 19, col = "blue")
+
+abline(linear_model, col = "red")
