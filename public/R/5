@@ -1,0 +1,11 @@
+library(rpart)       
+library(rpart.plot)   
+data(airquality)     
+airquality$OzoneLevel <- ifelse(airquality$Ozone > 100, "High", "Low")
+airquality$OzoneLevel <- as.factor(airquality$OzoneLevel) 
+airquality <- na.omit(airquality)
+decision_tree <- rpart(OzoneLevel ~ Temp + Wind + Solar.R, data = airquality, method = "class")
+
+rpart.plot(decision_tree, 
+           main = "Decision Tree for Ozone Level Prediction", 
+           extra = 104)  
