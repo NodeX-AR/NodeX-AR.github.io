@@ -1,0 +1,18 @@
+sales_data <- c(70, 45, 30, 25, 50)
+product_categories <- c("Fruits", "Vegetables", "Dairy", "Grains", "Snacks")
+mean_sales <- mean(sales_data)
+median_sales <- median(sales_data)
+get_mode <- function(v) {
+  uniq_v <- unique(v) 
+  uniq_v[which.max(tabulate(match(v, uniq_v)))]  
+}
+mode_sales <- get_mode(sales_data)
+print(paste("Mean Sales:", mean_sales))
+print(paste("Median Sales:", median_sales))
+print(paste("Mode Sales:", mode_sales))
+
+pie(sales_data, 
+    labels = paste(product_categories, sales_data, "K"), 
+    main = "Market Share of Product Categories", 
+    col = rainbow(length(product_categories)))
+
